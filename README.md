@@ -39,6 +39,8 @@ python csi_viewer.py --replay sesion.csv               # reproduce una grabació
 python csi_viewer.py --simulate                        # prueba sin hardware
 ```
 
+**La detección no depende de la pantalla.** Corre en su propio hilo cada 0,1 s. Cada cambio de estado se imprime en la terminal con la hora, por ejemplo `[12:03:04] MOVIMIENTO z_mov= 30.3`. Con `--log eventos.csv` se guardan el índice y el estado cada 0,1 s. La franja de colores bajo la textura 2D muestra los estados de los últimos 60 s, así que aunque la página se refresque lento no se pierde ningún evento. Por defecto usa el navegador (WebAgg); con `--backend TkAgg` abre una ventana nativa, que suele ir más fluida.
+
 **Calibración:** al arrancar, el visor espera unos 12 s a tener datos y después aprende el "cuarto vacío" durante `--calib` segundos (10 por defecto). Durante ese tiempo no debe haber nadie entre las placas. Pulsa `c` para recalibrar.
 
 Paneles del visor:
