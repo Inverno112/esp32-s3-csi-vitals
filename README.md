@@ -6,7 +6,7 @@
 
 - `csi_tx/`: firmware emisor. Envía 100 paquetes/s con MAC fija `1a:00:00:00:00:01`.
 - `csi_rx/`: firmware receptor. Captura la CSI (64 subportadoras L-LTF) solo de esa MAC y la imprime como líneas `CSI_DATA,...`.
-- `tools/csi_viewer.py`: visor en tiempo real con la textura 2D, el estado de presencia, la respiración y el pulso.
+- `csi_rx/tools/csi_viewer.py`: visor en tiempo real (se ejecuta en el PC, no en la placa) con la textura 2D, el estado de presencia, la respiración y el pulso.
 
 ## 1. Compilar y flashear (ESP-IDF 5.x o 6.x + VS Code)
 
@@ -30,7 +30,7 @@ En el monitor del RX tienen que aparecer ~100 líneas/s `CSI_DATA,...`. Cierra e
 ## 2. Visor
 
 ```bash
-cd tools
+cd csi_rx/tools
 pip install -r requirements.txt
 python csi_viewer.py --port COM5                       # Windows
 python csi_viewer.py --port /dev/ttyUSB0               # Linux (/dev/cu.usbserial-* en macOS)
