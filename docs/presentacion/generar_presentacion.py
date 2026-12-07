@@ -31,7 +31,7 @@ DATOS = {
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
     "profesor": "Oswaldo Rojas Camacho",
-    "institucion": "[Nombre de la institución]",
+    "institucion": "Universidad Nacional de Colombia",
     "fecha": "Diciembre de 2026",
     "contacto": "github.com/Inverno112",
     "repo": "github.com/Inverno112/esp32-s3-csi-vitals",
@@ -428,7 +428,7 @@ def montaje(c, n, total):
     texto(c, "1 – 3 m · persona en medio, a la altura del tórax", M + 150, yb - 30,
           320, 12, GRAY, align=TA_CENTER)
     chips = ("ESP-NOW broadcast", "HT20 MCS0 (OFDM)", "Canal 11 · 2,4 GHz",
-             "CSI L-LTF · 128 B/trama", "921 600 baudios")
+             "CSI L-LTF · 128 B/trama")
     x = M
     for t in chips:
         w = pdfmetrics.stringWidth(t, "DV", 12.5) + 30
@@ -642,7 +642,7 @@ def dificultades(c, n, total):
     marco(c, n, total, "Análisis y discusión", "Dificultades y cómo se superaron")
     filas = (("CSI sin información útil", "ESP-NOW iba en 802.11b",
               "Forzar HT20 MCS0 (OFDM)"),
-             ("Tramas de otras redes", "Modo promiscuo",
+             ("Tramas de otras redes", "El RX oye todo el Wi-Fi cercano",
               "MAC fija y filtro en el RX"),
              ("CPU del RX saturada", "128 printf por línea",
               "Conversión propia a texto"),
@@ -723,8 +723,7 @@ def conclusiones(c, n, total):
     for b in ("Validar con pulsioxímetro y conteo de respiraciones.",
               "Usar la fase corrigiendo los relojes.",
               "Reducir la latencia&nbsp;(15–30&nbsp;s).",
-              "Más receptores para localizar.",
-              "Leer a 921 600 baudios."):
+              "Más receptores para localizar."):
         y -= vinyeta(c, b, x2 + 22, y, w2 - 40, 13.5, white, gap=14)
 
 

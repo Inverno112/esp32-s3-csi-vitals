@@ -31,7 +31,7 @@ DATOS = {
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
     "profesor": "Oswaldo Rojas Camacho",
-    "institucion": "[Nombre de la institución]",
+    "institucion": "Universidad Nacional de Colombia",
     "fecha": "Diciembre de 2026",
     "contacto": "github.com/Inverno112",
     "repo": "https://github.com/Inverno112/esp32-s3-csi-vitals",
@@ -348,14 +348,13 @@ P("El TX inicializa la radio en modo estación sin asociarse a ningún punto de 
   "fuerza con esp_now_set_peer_rate_config [1].")
 
 H2("5.5 Firmware del receptor")
-P("El RX configura la radio igual que el TX, activa el modo promiscuo y habilita la "
+P("El RX configura la radio igual que el TX, se pone a escuchar todas las tramas Wi-Fi del canal, aunque no vayan dirigidas a él (lo que se llama «modo promiscuo»), y habilita la "
   "captura de CSI solo del L-LTF (64 subportadoras × 2 bytes = 128 bytes por trama) [1, 2]. "
   "La función de retrollamada descarta las tramas de otras MAC, copia los datos a una cola "
   "de 64 posiciones y retorna. Una tarea aparte vacía la cola y escribe una línea por "
   "trama:")
 CODE("CSI_DATA,<n>,<rssi>,<rate>,<sig_mode>,<mcs>,<cwb>,<ruido>,<t_us>,<seq>,<len>,[I0 R0 I1 R1 ...]")
-P("Cada línea ocupa unos 600 bytes; a 100 Hz son ~60 kB/s, que caben en un UART a "
-  "921 600 baudios (~92 kB/s). La conversión de enteros a texto usa una función propia "
+P("Cada línea ocupa unos 600 bytes; a 100 tramas/s son unos 60 kB/s. La conversión de enteros a texto usa una función propia "
   "porque 128 llamadas a printf por línea saturan la CPU.")
 
 H2("5.6 Programa del PC")
@@ -548,7 +547,7 @@ H2("7.2 Dificultades encontradas y soluciones")
 TABLA([["Dificultad", "Causa", "Solución"],
        ["CSI sin información útil", "ESP-NOW transmite por defecto a 1 Mbps en 802.11b, "
         "que no es OFDM", "Forzar HT20 MCS0 con esp_now_set_peer_rate_config"],
-       ["Tramas ajenas en el RX", "El modo promiscuo captura todas las redes del canal",
+       ["Tramas ajenas en el RX", "El RX escucha todas las tramas Wi-Fi del canal, también las de routers y móviles cercanos",
         "MAC fija en el TX y filtro por MAC en el RX"],
        ["CPU del RX saturada", "128 llamadas a printf por línea", "Conversión propia de "
         "enteros a texto"],
@@ -599,8 +598,7 @@ P("• Validar la respiración contando respiraciones y el pulso con un pulsiox�
   "registrando ambos a la vez que la CSI (opciones --save y --log).<br/>"
   "• Incorporar la fase de la CSI tras corregir los desfases de reloj [5].<br/>"
   "• Reducir la latencia de la estimación con ventanas más cortas o solapadas.<br/>"
-  "• Añadir más receptores para localizar a la persona.<br/>"
-  "• Usar 921 600 baudios en el PC para no perder tramas por el puerto serie.")
+  "• Añadir más receptores para localizar a la persona.")
 
 # =================================================================== 10. CIERRE
 H1("9. Agradecimientos y contacto")
