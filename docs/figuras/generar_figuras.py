@@ -12,14 +12,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy import signal
-from scipy.special import jv
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "..", "..", "csi_rx", "tools"))
 import csi_viewer as cv  # noqa: E402
 
 FS = 50.0
-LAM = 3e8 / 2.462e9  # canal 11
 
 
 def guardar(fig, nombre):
@@ -28,21 +26,6 @@ def guardar(fig, nombre):
     plt.close(fig)
     print("ok", nombre)
 
-
-# 1. Amplitud de la fundamental y armónicos frente al desplazamiento
-D = np.linspace(0, 12e-3, 400)
-beta = 4 * np.pi * D / LAM
-fig, ax = plt.subplots(figsize=(7, 3.6))
-for n, c in ((1, "C0"), (2, "C1"), (3, "C2")):
-    ax.plot(D * 1e3, np.abs(jv(n, beta)), c, label=f"|J{n}(β)|  ({n}·f)")
-for d, txt in ((0.2e-3, "latido\n0,2 mm"), (5e-3, "respiración\n5 mm")):
-    ax.axvline(d * 1e3, color="gray", ls=":")
-    ax.text(d * 1e3 + 0.15, 0.36, txt, fontsize=8, color="gray")
-ax.set_xlabel("desplazamiento del pecho D (mm)")
-ax.set_ylabel("amplitud relativa")
-ax.set_title("Fundamental y armónicos en la amplitud CSI (canal 11, λ = 12,19 cm)")
-ax.legend(fontsize=8)
-guardar(fig, "fig1_bessel.png")
 
 # 2. Respuesta de los filtros
 fig, ax = plt.subplots(figsize=(7, 3.6))
@@ -63,69 +46,9 @@ ax.grid(True, which="both", alpha=0.3)
 ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
 guardar(fig, "fig2_filtros.png")
 
-# 3. PCA: modelo físico de la sección 2 (θk0 aleatorio por subportadora)
+# 4. Espectro de respiración y pulso con exclusión de armónicos
 N = 1500
 t = np.arange(N) / FS
-s = np.sin(2 * np.pi * 0.25 * t)
-BETA = 4 * np.pi * 5e-3 / LAM
-SOS_B = signal.butter(3, [0.1, 0.5], btype="band", fs=FS, output="sos")
-
-
-def corr(v):
-    return abs(np.corrcoef(v, s)[0, 1])
-
-
-def escenario(seed, sigma):
-    r = np.random.default_rng(seed)
-    th = r.uniform(0, 2 * np.pi, 52)
-    A = 1 + 0.3 * np.cos(th[None, :] + BETA * s[:, None]) + r.normal(0, sigma, (N, 52))
-    return th, signal.sosfiltfilt(SOS_B, signal.detrend(A, axis=0), axis=0)
-
-
-th, Xf = escenario(3, 0.3)
-kc = int(np.argmin(np.abs(np.sin(th))))
-trazas = (("subportadora «ciega» (k=%d)" % kc, Xf[:, kc], "C1"),
-          ("media simple de las 52", Xf.mean(axis=1), "C0"),
-          ("primera componente principal", cv.first_pc(Xf), "C2"))
-sigmas = [0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.5]
-curvas = {"mejor subportadora (oráculo)": [], "media simple": [], "PCA": []}
-for sg in sigmas:
-    vals = []
-    for seed in range(20):
-        th_s, X_s = escenario(seed, sg)
-        vals.append((corr(X_s[:, int(np.argmax(np.abs(np.sin(th_s))))]),
-                     corr(X_s.mean(axis=1)), corr(cv.first_pc(X_s))))
-    for (k, _), v in zip(curvas.items(), np.median(vals, axis=0)):
-        curvas[k].append(v)
-
-fig = plt.figure(figsize=(9, 4.4))
-gsp = fig.add_gridspec(3, 2, width_ratios=[1.6, 1])
-for i, (lab, y, c) in enumerate(trazas):
-    ax = fig.add_subplot(gsp[i, 0])
-    y = y * np.sign(np.corrcoef(y, s)[0, 1] or 1)
-    ax.plot(t, y / (np.std(y) + 1e-12), c, lw=0.8)
-    ax.plot(t, s * np.sqrt(2), "k--", lw=0.6)
-    ax.set_yticks([])
-    ax.set_title(f"{lab}: correlación {corr(y):.2f}", fontsize=8, loc="left")
-    if i < 2:
-        ax.set_xticklabels([])
-ax.set_xlabel("tiempo (s)   (línea discontinua: respiración real)")
-ax = fig.add_subplot(gsp[:, 1])
-for (k, v), c in zip(curvas.items(), ("C1", "C0", "C2")):
-    ax.plot(sigmas, v, "o-", color=c, ms=3, label=k)
-ax.set_xscale("log")
-ax.set_xlabel("ruido por subportadora σ")
-ax.set_ylabel("correlación con la señal real")
-ax.set_ylim(0, 1.02)
-ax.axvline(0.3, color="gray", ls=":")
-ax.legend(fontsize=7, loc="lower left")
-ax.set_title("Mediana de 20 escenarios", fontsize=9)
-guardar(fig, "fig3_pca.png")
-print("PCA: ciega=%.2f media=%.2f pca=%.2f" % tuple(corr(y) for _, y, _ in trazas))
-for k, v in curvas.items():
-    print(k, " ".join(f"{sg}:{x:.2f}" for sg, x in zip(sigmas, v)))
-
-# 4. Espectro de respiración y pulso con exclusión de armónicos
 rng = np.random.default_rng(0)
 base = 20 + 10 * rng.random(52)
 gb = rng.uniform(0.5, 1.5, 52)
