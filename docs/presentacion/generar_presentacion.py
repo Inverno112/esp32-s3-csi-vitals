@@ -558,13 +558,159 @@ def vitales(c, n, total):
         texto(c, d, x + 26, 150, cw - 52, 13.5, GRAY)
 
 
+def _figuras_espectro():
+    """Figuras didácticas del espectro, calculadas con el código real del visor."""
+    import sys
+    sys.path.insert(0, os.path.join(RAIZ, "csi_rx", "tools"))
+    import numpy as np
+    import csi_viewer as cv
+    fs, N = 50.0, 1500
+    t = np.arange(N) / fs
+    rng = np.random.default_rng(0)
+    base = 20 + 10 * rng.random(52)
+    gb, gh = rng.uniform(0.5, 1.5, 52), rng.uniform(0.5, 1.5, 52)
+    A = (base + rng.normal(0, 0.15, (N, 52))
+         + 0.8 * np.outer(np.sin(2 * np.pi * 0.25 * t), gb)
+         + 0.08 * np.outer(np.sin(2 * np.pi * 1.2 * t), gh))
+    yb = cv.band_signal(A, fs, 0.1, 0.5)
+    # Ejemplo del pulso: 66 lpm (1,1 Hz), lejos de los armónicos de 15 rpm
+    A2 = (base + rng.normal(0, 0.15, (N, 52))
+          + 0.8 * np.outer(np.sin(2 * np.pi * 0.25 * t), gb)
+          + 0.08 * np.outer(np.sin(2 * np.pi * 1.1 * t), gh))
+    yh = cv.band_signal(A2, fs, 0.8, 2.0)
+    fb, _ = cv.dominant_freq(yb, fs, 0.1, 0.5)
+    fh, _ = cv.dominant_freq(yh, fs, 0.8, 2.0, exclude=[(k * fb, 0.06) for k in range(2, 9)])
+    nfft = 8192
+    fr = np.fft.rfftfreq(nfft, 1 / fs)
+
+    def esp(y):
+        P = np.abs(np.fft.rfft(y * np.hanning(len(y)), nfft)) ** 2
+        return P / P.max()
+
+    navy, gold, red, gray = "#13233a", "#d4a24c", "#c0463a", "#6b7683"
+    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 13,
+                         "axes.edgecolor": "#b8c0ca", "axes.labelcolor": gray,
+                         "xtick.color": gray, "ytick.color": gray})
+    rutas = {}
+
+    # --- respiración: tiempo -> frecuencia
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11.6, 3.7),
+                                 gridspec_kw={"width_ratios": [1.25, 1], "wspace": 0.45})
+    a1.plot(t, yb / np.abs(yb).max(), color=navy, lw=1.8)
+    a1.set_xlim(0, 30)
+    a1.set_yticks([])
+    a1.set_xlabel("tiempo (s)")
+    a1.set_title("Lo que mide el sensor: 30 s de señal", color=navy, fontsize=14,
+                 loc="left", fontweight="bold")
+    a1.annotate("", xy=(4, 1.12), xytext=(8, 1.12),
+                arrowprops=dict(arrowstyle="<->", color=gold, lw=2))
+    a1.text(6, 1.2, "4 s", color=gold, ha="center", fontsize=12, fontweight="bold")
+    a1.set_ylim(-1.3, 1.45)
+    a1.text(29.5, -1.22, "7,5 ondas en 30 s", color=gray, ha="right", fontsize=12)
+    m = (fr >= 0.05) & (fr <= 0.6)
+    a2.fill_between(fr[m], esp(yb)[m], color=navy, alpha=0.12)
+    a2.plot(fr[m], esp(yb)[m], color=navy, lw=1.8)
+    a2.axvline(fb, color=red, ls="--", lw=1.4)
+    a2.annotate(f"pico en {fb:.2f} Hz".replace(".", ","), xy=(fb, 1), xytext=(0.36, 0.82),
+                color=red, fontsize=13, fontweight="bold",
+                arrowprops=dict(arrowstyle="->", color=red, lw=1.4))
+    a2.set_xlabel("frecuencia (Hz) = ciclos por segundo")
+    a2.set_yticks([])
+    a2.set_ylim(0, 1.12)
+    a2.set_title("Su espectro: qué ritmos contiene", color=navy, fontsize=14, loc="left",
+                 fontweight="bold")
+    fig.text(0.535, 0.5, "FFT", color=gold, fontsize=15, fontweight="bold", ha="center")
+    fig.patches.append(matplotlib.patches.FancyArrowPatch(
+        (0.51, 0.43), (0.565, 0.43), transform=fig.transFigure, arrowstyle="-|>",
+        mutation_scale=22, color=gold, lw=2.2))
+    for a in (a1, a2):
+        a.spines[["top", "right", "left"]].set_visible(False)
+    rutas["resp"] = os.path.join(EQ_DIR, "didactica_resp.png")
+    fig.savefig(rutas["resp"], dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+    # --- pulso: zonas excluidas
+    fig, ax = plt.subplots(figsize=(7.4, 3.9))
+    m = (fr >= 0.75) & (fr <= 2.05)
+    ax.axvspan(0.8, 2.0, color="#eef1f5", lw=0)
+    for k in range(2, 9):
+        f0 = k * fb
+        if 0.8 <= f0 <= 2.0:
+            ax.axvspan(f0 - 0.06, f0 + 0.06, color="#c9ced5", lw=0)
+            ax.text(f0, 1.17, f"{k}×", color=gray, ha="center", fontsize=12,
+                    fontweight="bold")
+            ax.text(f0, 1.07, f"{f0 * 60:.0f}", color=gray, ha="center", fontsize=10)
+    ax.plot(fr[m], esp(yh)[m], color=navy, lw=1.8)
+    ax.axvline(fh, color=red, ls="--", lw=1.4)
+    ax.annotate(f"pulso: {fh:.2f} Hz".replace(".", ","), xy=(fh, 0.95),
+                xytext=(1.3, 0.72), color=red, fontsize=13, fontweight="bold",
+                arrowprops=dict(arrowstyle="->", color=red, lw=1.4))
+    ax.set_xlim(0.75, 2.05)
+    ax.set_ylim(0, 1.28)
+    ax.set_yticks([])
+    ax.set_xlabel("frecuencia (Hz)")
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    rutas["pulso"] = os.path.join(EQ_DIR, "didactica_pulso.png")
+    fig.savefig(rutas["pulso"], dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    rutas["fb"], rutas["fh"] = fb, fh
+    return rutas
+
+
+def dec(v, d):
+    return f"{v:.{d}f}".replace(".", ",")
+
+
+_FIG_ESP = _figuras_espectro()
+
+
 @diapo
 def espectro(c, n, total):
-    marco(c, n, total, "Metodología · procesado", "El ritmo en el espectro")
-    imagen(c, os.path.join(FIG, "fig4_espectro.png"), M, 90, W - 2 * M, 320)
-    texto(c, "Simulación con 15 rpm y 72 lpm, procesada con el código del visor. En "
-             "gris, los armónicos de la respiración excluidos al buscar el pulso.",
-          M, 80, W - 2 * M, 12.5, GRAY, align=TA_CENTER)
+    marco(c, n, total, "Metodología · procesado", "Del ritmo a un número: la respiración")
+    imagen(c, _FIG_ESP["resp"], M, 196, W - 2 * M, 226)
+    fb = _FIG_ESP["fb"]
+    pasos = (("1", "La curva se repite", "Una respiración cada 4 s: "
+              "7,5 en 30 segundos."),
+             ("2", "La FFT busca ritmos", "Mide cuánta energía hay en cada "
+              "velocidad de oscilación."),
+             ("3", "El pico más alto gana", f"{dec(fb, 2)} Hz × 60 s = "
+              f"<b>{fb * 60:.0f} respiraciones por minuto</b>."))
+    cw, gap = (W - 2 * M - 2 * 20) / 3, 20
+    for i, (k, t, d) in enumerate(pasos):
+        x = M + i * (cw + gap)
+        tarjeta(c, x, 58, cw, 120, NAVY if i == 2 else SOFT)
+        col_t = white if i == 2 else NAVY
+        col_d = HexColor("#b9c4d2") if i == 2 else GRAY
+        c.setFillColor(GOLD)
+        c.circle(x + 30, 148, 14, stroke=0, fill=1)
+        c.setFillColor(white if i != 2 else NAVY)
+        c.setFont("DV-B", 14)
+        c.drawCentredString(x + 30, 143, k)
+        texto(c, t, x + 54, 158, cw - 70, 15.5, col_t, "DV-B")
+        texto(c, d, x + 22, 122, cw - 40, 13.5, col_d)
+
+
+@diapo
+def espectro_pulso(c, n, total):
+    marco(c, n, total, "Metodología · procesado", "El pulso: mismo método, con una trampa")
+    wi = 520
+    imagen(c, _FIG_ESP["pulso"], M - 10, 52, wi, 372)
+    x0 = M + wi + 24
+    w0 = W - M - x0
+    fb, fh = _FIG_ESP["fb"], _FIG_ESP["fh"]
+    pasos = ("La respiración no es una onda perfecta: deja <b>ecos</b> en 2×, 3×, 4×… "
+             "su ritmo (armónicos).",
+             f"Con {fb * 60:.0f} rpm, el eco 5× cae en <b>{5 * fb * 60:.0f} lpm</b>: "
+             "parece un pulso, pero no lo es.",
+             "Por eso se <b>tapan las zonas grises</b> y se busca el pico en el resto.",
+             f"Pico: {dec(fh, 2)} Hz × 60 = <b>{dec(fh * 60, 1)} lpm</b> "
+             "(valor simulado: 66).")
+    y = 410
+    for b in pasos:
+        y -= vinyeta(c, b, x0, y, w0, 14, gap=16)
+    texto(c, "Gris: ecos de la respiración, en lpm bajo cada múltiplo. Ejemplo "
+             "simulado con 15 rpm y 66 lpm, procesado con el código del visor.",
+          x0, 104, w0, 11, GRAY)
 
 
 @diapo
