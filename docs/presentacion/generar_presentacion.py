@@ -31,7 +31,9 @@ DATOS = {
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
     "profesor": "Oswaldo Rojas Camacho",
+    "institucion": "[Nombre de la institución]",
     "fecha": "Diciembre de 2026",
+    "contacto": "github.com/Inverno112",
     "repo": "github.com/Inverno112/esp32-s3-csi-vitals",
 }
 
@@ -184,7 +186,7 @@ def portada(c, n, total):
     fondo_oscuro(c)
     c.setFont("DV-B", 11)
     c.setFillColor(GOLD)
-    c.drawString(M, H - 80, DATOS["asignatura"].upper())
+    c.drawString(M, H - 80, "PROYECTO FINAL  ·  " + DATOS["asignatura"].upper())
     ht = texto(c, "Detección de presencia, movimiento<br/>y signos vitales con Wi-Fi CSI",
                M, H - 116, 800, 36, white, "DV-B", leading=46)
     y = H - 116 - ht - 22
@@ -192,34 +194,88 @@ def portada(c, n, total):
           M, y, 700, 17, HexColor("#b9c4d2"))
     c.setStrokeColor(GOLD)
     c.setLineWidth(2)
-    c.line(M, y - 48, M + 70, y - 48)
-    texto(c, DATOS["autor"], M, 150, 600, 18, white, "DV-B")
-    texto(c, f"Profesor: {DATOS['profesor']}", M, 120, 600, 14, HexColor("#b9c4d2"))
-    texto(c, DATOS["fecha"], M, 96, 600, 14, HexColor("#b9c4d2"))
+    c.line(M, y - 40, M + 70, y - 40)
+    texto(c, DATOS["autor"], M, 176, 600, 18, white, "DV-B")
+    texto(c, f"Docente: {DATOS['profesor']}", M, 146, 600, 14, HexColor("#b9c4d2"))
+    texto(c, DATOS["institucion"], M, 122, 600, 14, HexColor("#b9c4d2"))
+    texto(c, DATOS["fecha"], M, 98, 600, 14, HexColor("#b9c4d2"))
 
 
 @diapo
 def idea(c, n, total):
-    marco(c, n, total, "Introducción", "La idea")
+    marco(c, n, total, "Introducción y contexto", "Sensar personas con la señal Wi-Fi")
     texto(c, "Una placa emite señal Wi-Fi y otra la recibe. Cuando una persona se "
              "mueve o respira entre ellas, <b>la señal cambia</b>, y un programa "
-             "detecta esos cambios.", M, H - 135, W - 2 * M, 24, INK, leading=34)
-    items = (("Sin cámaras", "No se graba imagen: solo se mide cómo llega la señal."),
-             ("Sin contacto", "La persona no lleva ningún sensor encima."),
-             ("Bajo coste", "Dos microcontroladores ESP32-S3 con una antena cada uno."))
+             "detecta esos cambios.", M, H - 135, W - 2 * M, 22, INK, leading=31)
+    texto(c, "POR QUÉ ES RELEVANTE HOY", M, 292, 400, 10.5, GOLD, "DV-B")
+    items = (("Infraestructura existente", "El Wi-Fi ya está en casi todos los "
+              "edificios: se reutiliza la señal."),
+             ("Ya es estándar", "IEEE 802.11bf (2025) define el sensado dentro de "
+              "Wi-Fi."),
+             ("Privacidad", "Sin cámaras ni sensores en el cuerpo: domótica, sueño, "
+              "personas mayores."))
     cw, gap = (W - 2 * M - 2 * 24) / 3, 24
     for i, (t, d) in enumerate(items):
         x = M + i * (cw + gap)
-        tarjeta(c, x, 80, cw, 150)
+        tarjeta(c, x, 74, cw, 196)
         c.setFillColor(GOLD)
-        c.rect(x, 80 + 150 - 4, cw, 4, stroke=0, fill=1)
-        texto(c, t, x + 22, 80 + 150 - 26, cw - 44, 19, NAVY, "DV-B")
-        texto(c, d, x + 22, 80 + 150 - 64, cw - 44, 14.5, GRAY)
+        c.rect(x, 74 + 196 - 4, cw, 4, stroke=0, fill=1)
+        texto(c, t, x + 22, 74 + 196 - 28, cw - 44, 18, NAVY, "DV-B")
+        texto(c, d, x + 22, 74 + 196 - 92, cw - 44, 14.5, GRAY)
+
+
+@diapo
+def problema(c, n, total):
+    marco(c, n, total, "Planteamiento del problema", "El reto")
+    y = H - 132
+    for b in ("La investigación en CSI usa <b>tarjetas de red de PC</b> con varias "
+              "antenas: más caras y menos accesibles.",
+              "El ESP32-S3 es barato y entrega CSI, pero con <b>una sola antena</b>, "
+              "valores de <b>8 bits</b> y relojes TX/RX <b>sin sincronizar</b>.",
+              "Por defecto ESP-NOW transmite en <b>802.11b</b> (1 Mbps), que no es OFDM "
+              "y no da CSI útil.",
+              "La señal del latido es <b>≈ 24 veces menor</b> que la de la "
+              "respiración."):
+        y -= vinyeta(c, b, M, y, W - 2 * M, 16.5, gap=14)
+    tarjeta(c, M, 62, W - 2 * M, 112, NAVY)
+    c.setFillColor(GOLD)
+    c.rect(M, 62, 6, 112, stroke=0, fill=1)
+    texto(c, "PREGUNTA DEL PROYECTO", M + 30, 158, 400, 10.5, GOLD, "DV-B")
+    texto(c, "¿Se puede, con dos ESP32-S3 de una antena, detectar en tiempo real la "
+             "presencia y el movimiento de una persona y estimar su respiración y su "
+             "pulso a partir de la amplitud de la CSI?", M + 30, 136, W - 2 * M - 60,
+          17, white, "DV-B", leading=24)
+
+
+@diapo
+def objetivos(c, n, total):
+    marco(c, n, total, "Objetivos", "Objetivo general y específicos")
+    tarjeta(c, M, 340, W - 2 * M, 76, NAVY)
+    texto(c, "GENERAL", M + 24, 404, 200, 10.5, GOLD, "DV-B")
+    texto(c, "Detectar en tiempo real presencia y movimiento, y estimar respiración y "
+             "pulso, con dos ESP32-S3 y la amplitud de la CSI.", M + 24, 384,
+          W - 2 * M - 48, 16, white, leading=21)
+    items = (("OE1", "TX y RX de CSI", "100 tramas/s, 52 subportadoras por trama"),
+             ("OE2", "Textura 2D", "52 subportadoras × 15 s, refresco de 2 Hz"),
+             ("OE3", "Estados automáticos", "Decisión cada 0,1 s; detectar "
+              "movimientos de 0,6 s"),
+             ("OE4", "Respiración y pulso", "Error menor que la resolución "
+              "(≈ 2 rpm) con señal conocida"))
+    cw, gap = (W - 2 * M - 3 * 18) / 4, 18
+    for i, (k, t, d) in enumerate(items):
+        x = M + i * (cw + gap)
+        tarjeta(c, x, 70, cw, 250)
+        c.setFillColor(GOLD)
+        c.rect(x, 70 + 250 - 4, cw, 4, stroke=0, fill=1)
+        texto(c, k, x + 20, 296, cw - 40, 26, GOLD, "DV-B")
+        texto(c, t, x + 20, 252, cw - 40, 16.5, NAVY, "DV-B")
+        texto(c, "INDICADOR", x + 20, 186, cw - 40, 9.5, GRAY, "DV-B")
+        texto(c, d, x + 20, 168, cw - 40, 13.5, INK)
 
 
 @diapo
 def csi(c, n, total):
-    marco(c, n, total, "Fundamentos", "Qué mide el receptor: la CSI")
+    marco(c, n, total, "Marco teórico", "Qué mide el receptor: la CSI")
     y = H - 135
     for b in ("Wi-Fi 802.11n a 20 MHz divide el canal en <b>64 subportadoras</b> "
               "(OFDM), separadas 312,5 kHz.",
@@ -244,7 +300,7 @@ def csi(c, n, total):
 
 @diapo
 def cuerpo(c, n, total):
-    marco(c, n, total, "Fundamentos", "Por qué el cuerpo cambia la señal")
+    marco(c, n, total, "Marco teórico", "Por qué el cuerpo cambia la señal")
     tarjeta(c, M, 330, W - 2 * M, 80)
     ecuacion(c, r"A_k(t) \approx |H_{s,k}| + |a_d|\,\cos\!\left(\theta_{k0} + "
                 r"\dfrac{4\pi\,x(t)}{\lambda}\right)", M, 400, 22, center_w=W - 2 * M)
@@ -272,9 +328,80 @@ def cuerpo(c, n, total):
           W - M - x0, 13.5, INK)
 
 
+
+
+@diapo
+def antecedentes(c, n, total):
+    marco(c, n, total, "Marco teórico", "Antecedentes")
+    hitos = (("2011", "Halperin et al.", "Herramienta de CSI para tarjetas Intel 5300 "
+              "[6]."),
+             ("2015", "Liu et al.", "Respiración y pulso durante el sueño con Wi-Fi "
+              "comercial [4]."),
+             ("2016", "Wang et al.", "Efecto de la posición y orientación en la "
+              "respiración [3]."),
+             ("2017", "PhaseBeat", "Usa la fase de la CSI tras corregir desfases [5]."),
+             ("2025", "IEEE 802.11bf", "El sensado WLAN entra en el estándar [8]."),
+             ("Hoy", "Este proyecto", "ESP32-S3 de una antena, solo amplitud [1, 2]."))
+    yl = 330
+    c.setStrokeColor(LINE)
+    c.setLineWidth(2)
+    c.line(M, yl, W - M, yl)
+    cw = (W - 2 * M) / len(hitos)
+    for i, (a, t, d) in enumerate(hitos):
+        x = M + i * cw
+        ultimo = i == len(hitos) - 1
+        col = GOLD if ultimo else NAVY
+        c.setFillColor(col)
+        c.circle(x + 14, yl, 8, stroke=0, fill=1)
+        texto(c, a, x, yl + 46, cw - 10, 22, col, "DV-B")
+        texto(c, t, x, yl - 26, cw - 14, 14.5, NAVY, "DV-B")
+        texto(c, d, x, yl - 66, cw - 14, 12.5, GRAY)
+    texto(c, "La idea de fondo es la misma en todos: el cuerpo altera los caminos de la "
+             "señal y eso queda registrado en la CSI.", M, 112, W - 2 * M, 14.5, INK)
+
+
+@diapo
+def materiales(c, n, total):
+    marco(c, n, total, "Metodología y desarrollo", "Materiales y fases")
+    texto(c, "MATERIALES Y HERRAMIENTAS", M, 420, 360, 10.5, GOLD, "DV-B")
+    mats = (("2 × ESP32-S3-N16R8", "una como TX, otra como RX"),
+            ("ESP-IDF + VS Code", "firmware en C"),
+            ("Python 3", "NumPy · SciPy · Matplotlib · pySerial"),
+            ("PC con Linux y USB", "alimentación y lectura del RX"),
+            ("Git + GitHub", "versionado y documentación"))
+    y = 400
+    for t, d in mats:
+        tarjeta(c, M, y - 56, 360, 52)
+        texto(c, t, M + 18, y - 12, 330, 14.5, NAVY, "DV-B")
+        texto(c, d, M + 18, y - 32, 330, 12, GRAY)
+        y -= 62
+    x0 = M + 400
+    texto(c, "FASES", x0, 420, 300, 10.5, GOLD, "DV-B")
+    fases = ("Estudio de OFDM, CSI y del API del ESP32",
+             "Firmware del transmisor",
+             "Firmware del receptor",
+             "Programa del PC y señal sintética",
+             "Pruebas con las dos placas",
+             "Corrección: detección en hilo propio",
+             "Documentación: informe y presentación")
+    y = 398
+    for i, t in enumerate(fases, 1):
+        c.setFillColor(NAVY)
+        c.circle(x0 + 13, y - 10, 13, stroke=0, fill=1)
+        c.setFillColor(white)
+        c.setFont("DV-B", 12)
+        c.drawCentredString(x0 + 13, y - 14.5, str(i))
+        texto(c, t, x0 + 38, y - 2, W - M - x0 - 38, 14.5, INK)
+        if i < len(fases):
+            c.setStrokeColor(LINE)
+            c.setLineWidth(1.5)
+            c.line(x0 + 13, y - 24, x0 + 13, y - 32)
+        y -= 44
+
+
 @diapo
 def montaje(c, n, total):
-    marco(c, n, total, "Diseño", "Montaje")
+    marco(c, n, total, "Metodología y desarrollo", "Montaje")
     yb, hb = 250, 96
 
     def caja(x, w, t, s, fill=NAVY, col=white):
@@ -316,7 +443,7 @@ def montaje(c, n, total):
 
 @diapo
 def hilos(c, n, total):
-    marco(c, n, total, "Diseño", "Software: tres hilos independientes")
+    marco(c, n, total, "Metodología y desarrollo", "Software: tres hilos independientes")
     cols = (("Lector", "100 / s", "Lee el puerto serie, calcula las 52 amplitudes y "
              "las guarda en un búfer de 40 s."),
             ("Procesador", "10 Hz · 1 Hz", "Rápido: movimiento y estado.<br/>Lento: "
@@ -338,7 +465,7 @@ def hilos(c, n, total):
 
 @diapo
 def cadena(c, n, total):
-    marco(c, n, total, "Procesado", "Cadena de procesado")
+    marco(c, n, total, "Metodología · procesado", "Cadena de procesado")
 
     def caja(x, y, w, t, fill=SOFT, col=NAVY, h=50):
         tarjeta(c, x, y, w, h, fill)
@@ -377,7 +504,7 @@ def cadena(c, n, total):
 
 @diapo
 def deteccion(c, n, total):
-    marco(c, n, total, "Procesado", "Detección: comparar con la sala vacía")
+    marco(c, n, total, "Metodología · procesado", "Detección: comparar con la sala vacía")
     x0, w0 = M, 470
     pasos = ((r"M = \dfrac{1}{52}\sum_k \dfrac{\sigma(h_k)}{\mu(\tilde{a}_k)}",
               "Temblor rápido relativo, promedio de las 52"),
@@ -409,7 +536,7 @@ def deteccion(c, n, total):
 
 @diapo
 def vitales(c, n, total):
-    marco(c, n, total, "Procesado", "Respiración y pulso")
+    marco(c, n, total, "Metodología · procesado", "Respiración y pulso")
     cw = (W - 2 * M - 36) / 2
     bloques = (("1 · Combinar las 52 con PCA",
                 (r"C = X^{T}X", r"C\,w = \lambda_{\max}\,w", r"y = X\,w"),
@@ -433,7 +560,7 @@ def vitales(c, n, total):
 
 @diapo
 def espectro(c, n, total):
-    marco(c, n, total, "Procesado", "El ritmo en el espectro")
+    marco(c, n, total, "Metodología · procesado", "El ritmo en el espectro")
     imagen(c, os.path.join(FIG, "fig4_espectro.png"), M, 90, W - 2 * M, 320)
     texto(c, "Simulación con 15 rpm y 72 lpm, procesada con el código del visor. En "
              "gris, los armónicos de la respiración excluidos al buscar el pulso.",
@@ -442,7 +569,7 @@ def espectro(c, n, total):
 
 @diapo
 def interfaz(c, n, total):
-    marco(c, n, total, "Resultados", "Interfaz en tiempo real")
+    marco(c, n, total, "Resultados y demostración", "Interfaz en tiempo real")
     imagen(c, os.path.join(RAIZ, "csi_rx", "tools", "preview_simulado.png"),
            M + 40, 58, W - 2 * M - 300, 360)
     x0 = W - M - 230
@@ -458,7 +585,7 @@ def interfaz(c, n, total):
 
 @diapo
 def resultados(c, n, total):
-    marco(c, n, total, "Resultados", "Validación")
+    marco(c, n, total, "Resultados y demostración", "Validación")
     nums = (("15,0", "rpm", "respiración", "real: 15 rpm"),
             ("71,4", "lpm", "pulso", "real: 72 lpm"),
             ("0,6 s", "", "movimiento más corto detectado", "con la pantalla a 0,6 fps"),
@@ -484,8 +611,67 @@ def resultados(c, n, total):
 
 
 @diapo
+def interpretacion(c, n, total):
+    marco(c, n, total, "Análisis y discusión", "Qué significan los resultados")
+    items = (("El procesado es correcto", GREEN,
+              "Respiración sin error y pulso con 0,6 lpm de error, menor que la "
+              "resolución de 2 rpm.",
+              "Solo prueba el procesado: la señal sintética no reproduce todo el "
+              "entorno."),
+             ("La detección no depende de la pantalla", GREEN,
+              "Movimiento de 0,6 s detectado con la interfaz a 0,6 fps; 10 estados por "
+              "segundo sin huecos.",
+              "En el hardware, presencia y movimiento se detectan como predice el "
+              "modelo."),
+             ("El pulso es el punto débil", AMBER,
+              "La señal es ≈ 24 veces menor que la respiratoria y la CSI tiene 8 bits.",
+              "En el hardware es probable que quede bajo el ruido."))
+    cw, gap = (W - 2 * M - 2 * 24) / 3, 24
+    for i, (t, col, a, b) in enumerate(items):
+        x = M + i * (cw + gap)
+        tarjeta(c, x, 74, cw, 340)
+        c.setFillColor(col)
+        c.rect(x, 74 + 340 - 5, cw, 5, stroke=0, fill=1)
+        ht = texto(c, t, x + 22, 388, cw - 44, 18, NAVY, "DV-B")
+        ha = texto(c, a, x + 22, 388 - ht - 22, cw - 44, 14, INK)
+        texto(c, b, x + 22, 388 - ht - ha - 44, cw - 44, 13, GRAY)
+
+
+@diapo
+def dificultades(c, n, total):
+    marco(c, n, total, "Análisis y discusión", "Dificultades y cómo se superaron")
+    filas = (("CSI sin información útil", "ESP-NOW iba en 802.11b",
+              "Forzar HT20 MCS0 (OFDM)"),
+             ("Tramas de otras redes", "Modo promiscuo",
+              "MAC fija y filtro en el RX"),
+             ("CPU del RX saturada", "128 printf por línea",
+              "Conversión propia a texto"),
+             ("Se perdían movimientos cortos", "Detección atada al refresco web",
+              "Hilo propio a 10 Hz"),
+             ("El filtro borraba el movimiento", "Hampel recortaba los picos",
+              "Mediana de 3 muestras"),
+             ("Procesado lento: 150 ms", "BLAS con 8 hilos para 52 × 52",
+              "1 hilo y eigh de XᵀX: 4 ms"))
+    x1, x2, x3 = M, M + 300, M + 560
+    c.setFont("DV-B", 10.5)
+    c.setFillColor(GOLD)
+    for x, t in ((x1 + 18, "DIFICULTAD"), (x2, "CAUSA"), (x3 + 18, "SOLUCIÓN")):
+        c.drawString(x, 410, t)
+    y = 398
+    for i, (p, causa, s) in enumerate(filas):
+        h = 46
+        tarjeta(c, x1, y - h, 280, h - 6)
+        texto(c, p, x1 + 18, y - 14, 260, 13.5, NAVY, "DV-B")
+        texto(c, causa, x2, y - 15, 240, 12.5, GRAY)
+        flecha(c, x3 - 36, y - 23, x3 - 8, y - 23, GOLD, 1.8)
+        tarjeta(c, x3, y - h, W - M - x3, h - 6, HexColor("#eaf3ee"))
+        texto(c, s, x3 + 18, y - 14, W - M - x3 - 30, 13.5, GREEN, "DV-B")
+        y -= h + 8
+
+
+@diapo
 def limitaciones(c, n, total):
-    marco(c, n, total, "Discusión", "Limitaciones")
+    marco(c, n, total, "Análisis y discusión", "Limitaciones")
     items = (("Sin localización", "Un enlace indica que algo cambia, no dónde."),
              ("Pulso experimental", "Señal ≈ 24 veces menor y CSI de 8 bits."),
              ("Una sola persona", "Con varias, las respiraciones se mezclan."),
@@ -503,39 +689,82 @@ def limitaciones(c, n, total):
         texto(c, d, x + 22, y + ch - 62, cw - 44, 14.5, GRAY)
 
 
+
+
 @diapo
 def conclusiones(c, n, total):
-    marco(c, n, total, "Cierre", "Conclusiones y trabajo futuro")
-    cw = (W - 2 * M - 40) / 2
-    texto(c, "CONCLUSIONES", M, 410, cw, 11, GOLD, "DV-B")
-    y = 380
-    for b in ("Sistema completo con dos ESP32-S3: firmware de captura y procesado "
-              "en tiempo real.",
-              "Detección de presencia y movimiento funcionando con el hardware.",
-              "Respiración recuperada con precisión en simulación.",
-              "El modelo físico explica por qué combinar subportadoras y por qué "
-              "el pulso es difícil."):
-        y -= vinyeta(c, b, M, y, cw, 17, gap=20)
-    x2 = M + cw + 40
-    texto(c, "TRABAJO FUTURO", x2, 410, cw, 11, GOLD, "DV-B")
-    y = 380
-    for b in ("Validar respiración y pulso con una referencia real.",
-              "Incorporar la fase corrigiendo los desfases de reloj.",
-              "Reducir la latencia de la estimación.",
-              "Añadir receptores para localizar a la persona."):
-        y -= vinyeta(c, b, x2, y, cw, 17, gap=20)
+    marco(c, n, total, "Conclusiones y recomendaciones", "Respuesta a los objetivos")
+    filas = (("OE1", "TX y RX de CSI", "Funciona con las dos placas", "Cumplido", GREEN),
+             ("OE2", "Textura 2D", "52 × 15 s, refresco de 2 Hz", "Cumplido", GREEN),
+             ("OE3", "Estados", "0,6 s en simulación; también detecta "
+              "en el hardware", "Cumplido", GREEN),
+             ("OE4", "Respiración y pulso", "15,0 rpm y 71,4 lpm en simulación; sin "
+              "validar en persona", "Parcial", AMBER))
+    wt = 540
+    y = 418
+    for k, t, d, est, col in filas:
+        tarjeta(c, M, y - 64, wt, 58)
+        texto(c, k, M + 16, y - 14, 50, 15, GOLD, "DV-B")
+        texto(c, t, M + 66, y - 12, 300, 14, NAVY, "DV-B")
+        texto(c, d, M + 66, y - 31, 340, 11.5, GRAY)
+        tarjeta(c, M + wt - 104, y - 48, 88, 26, col, r=13)
+        c.setFillColor(white)
+        c.setFont("DV-B", 11.5)
+        c.drawCentredString(M + wt - 60, y - 39, est)
+        y -= 68
+    texto(c, "Respuesta a la pregunta: <b>sí</b> para presencia y movimiento; la "
+             "respiración falta confirmarla en el hardware; el pulso es experimental.",
+          M, 132, wt, 13.5, INK)
+    x2 = M + wt + 30
+    w2 = W - M - x2
+    tarjeta(c, x2, 70, w2, 348, NAVY)
+    texto(c, "RECOMENDACIONES", x2 + 22, 398, w2 - 44, 10.5, GOLD, "DV-B")
+    y = 372
+    for b in ("Validar con pulsioxímetro y conteo de respiraciones.",
+              "Usar la fase corrigiendo los relojes.",
+              "Reducir la latencia&nbsp;(15–30&nbsp;s).",
+              "Más receptores para localizar.",
+              "Leer a 921 600 baudios."):
+        y -= vinyeta(c, b, x2 + 22, y, w2 - 40, 13.5, white, gap=14)
 
 
 @diapo
 def gracias(c, n, total):
     fondo_oscuro(c)
-    texto(c, "Gracias", M, 340, 600, 52, white, "DV-B")
+    texto(c, "Gracias", M, 380, 600, 52, white, "DV-B")
     c.setStrokeColor(GOLD)
     c.setLineWidth(2)
-    c.line(M, 260, M + 70, 260)
-    texto(c, "¿Preguntas?", M, 240, 600, 22, HexColor("#b9c4d2"))
-    texto(c, DATOS["repo"], M, 120, 600, 14, GOLD)
-    texto(c, DATOS["autor"], M, 94, 600, 13, HexColor("#b9c4d2"))
+    c.line(M, 300, M + 70, 300)
+    texto(c, "¿Preguntas?", M, 282, 600, 24, HexColor("#b9c4d2"))
+    texto(c, "CONTACTO", M, 176, 400, 10.5, GOLD, "DV-B")
+    texto(c, DATOS["autor"], M, 154, 600, 15, white, "DV-B")
+    texto(c, DATOS["contacto"], M, 128, 600, 13.5, HexColor("#b9c4d2"))
+    texto(c, DATOS["repo"], M, 106, 600, 13.5, GOLD)
+
+
+@diapo
+def bibliografia(c, n, total):
+    marco(c, n, total, "Bibliografía", "Referencias")
+    refs = (
+        "[1] Espressif Systems. <i>ESP-IDF Programming Guide: Wi-Fi Channel State "
+        "Information</i>. docs.espressif.com",
+        "[2] Espressif Systems. <i>ESP-CSI</i>. github.com/espressif/esp-csi",
+        "[3] H. Wang et al. «Human respiration detection with commodity WiFi devices». "
+        "<i>ACM UbiComp</i>, 2016.",
+        "[4] J. Liu et al. «Tracking vital signs during sleep leveraging off-the-shelf "
+        "WiFi». <i>ACM MobiHoc</i>, 2015.",
+        "[5] X. Wang, C. Yang, S. Mao. «PhaseBeat». <i>IEEE ICDCS</i>, 2017.",
+        "[6] D. Halperin et al. «Tool release: gathering 802.11n traces with channel "
+        "state information». <i>ACM SIGCOMM CCR</i>, 2011.",
+        "[7] IEEE Std 802.11-2020. <i>Wireless LAN MAC and PHY Specifications</i>.",
+        "[8] IEEE Std 802.11bf-2025. <i>Enhancements for Wireless LAN Sensing</i>.",
+        "[9] C. R. Harris et al. «Array programming with NumPy». <i>Nature</i>, 2020.",
+        "[10] P. Virtanen et al. «SciPy 1.0». <i>Nature Methods</i>, 2020.")
+    cw = (W - 2 * M - 40) / 2
+    for col in range(2):
+        y = 420
+        for r in refs[col * 5:(col + 1) * 5]:
+            y -= texto(c, r, M + col * (cw + 40), y, cw, 12.5, INK, leading=17) + 18
 
 
 # ------------------------------------------------------------------ salida
@@ -548,3 +777,4 @@ for i, f in enumerate(DIAPOS, 1):
     c.showPage()
 c.save()
 print("PDF:", SALIDA, "diapositivas:", total)
+

@@ -6,7 +6,7 @@ Uso (desde la raíz del repositorio):
     python docs/figuras/generar_figuras.py
     python docs/informe/generar_informe.py
 
-Edita el diccionario DATOS para poner tu nombre, asignatura y profesor.
+Edita el diccionario DATOS para poner nombre, docente, institución, fecha y contacto.
 """
 import hashlib
 import os
@@ -25,13 +25,15 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 DATOS = {
-    "titulo": "Detección de presencia, movimiento y signos vitales<br/>"
+    "titulo": "Detección de presencia, movimiento y signos vitales "
               "mediante Wi-Fi CSI con dos ESP32-S3",
-    "subtitulo": "Informe técnico del proyecto",
+    "subtitulo": "Informe del proyecto final de curso",
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
     "profesor": "Oswaldo Rojas Camacho",
+    "institucion": "[Nombre de la institución]",
     "fecha": "Diciembre de 2026",
+    "contacto": "github.com/Inverno112",
     "repo": "https://github.com/Inverno112/esp32-s3-csi-vitals",
 }
 
@@ -167,54 +169,83 @@ def EQ(latex, size=12, numerar=True):
     return n_eq[0]
 
 
-# =================================================================== PORTADA
-story += [Spacer(1, 4.5 * cm), Paragraph(DATOS["titulo"], S["tit"]), Spacer(1, 0.6 * cm),
-          Paragraph(DATOS["subtitulo"], S["sub"]), Spacer(1, 4 * cm)]
-for k, v in (("Autor", "autor"), ("Asignatura", "asignatura"),
-             ("Profesor", "profesor"), ("Fecha", "fecha")):
+# =================================================================== 1. PORTADA
+story += [Spacer(1, 3.5 * cm), Paragraph(DATOS["titulo"], S["tit"]), Spacer(1, 0.6 * cm),
+          Paragraph(DATOS["subtitulo"], S["sub"]), Spacer(1, 3.5 * cm)]
+for k, v in (("Autor", "autor"), ("Docente", "profesor"), ("Asignatura", "asignatura"),
+             ("Institución", "institucion"), ("Fecha", "fecha")):
     P(f"<b>{k}:</b> {DATOS[v]}", "port")
-story += [Spacer(1, 3 * cm)]
+story += [Spacer(1, 2.5 * cm)]
 P(f"Código fuente: <font color='#1f3a5f'>{DATOS['repo']}</font>", "port")
 story.append(PageBreak())
 
-# =================================================================== RESUMEN
-H1("Resumen")
-P("Este proyecto implementa un sistema de sensado sin contacto basado en la "
-  "<i>Channel State Information</i> (CSI) de Wi-Fi, usando dos microcontroladores "
-  "ESP32-S3-N16R8 programados con ESP-IDF. Una placa (TX) emite 100 tramas ESP-NOW por "
-  "segundo en modulación OFDM; la otra (RX) captura la CSI de 52 subportadoras en cada "
-  "trama y la envía por puerto serie a un ordenador. Un programa en Python procesa la "
-  "señal en tiempo real para (1) mostrar una representación 2D subportadora×tiempo, "
-  "(2) clasificar el entorno en <i>vacío</i>, <i>persona quieta</i> o <i>movimiento</i>, y "
-  "(3) estimar la frecuencia respiratoria y, de forma experimental, la cardiaca.")
-P("El procesado usa interpolación lineal, filtros Butterworth, estadística robusta "
-  "(mediana y MAD) para calibrar el nivel de referencia de la sala, análisis de "
-  "componentes principales (PCA) para combinar las subportadoras y la transformada "
-  "rápida de Fourier (FFT) con ventana de Hann. Con señal sintética el sistema estimó "
-  "15,0 rpm (valor real 15) y 71,4 lpm (valor real 72), y detectó un movimiento de 0,6 s "
-  "con la interfaz refrescándose a 0,6 fotogramas por segundo. En el montaje real con las "
-  "dos placas el sistema detecta presencia y movimiento.")
-P("<b>Palabras clave:</b> Wi-Fi sensing, CSI, OFDM, ESP32-S3, ESP-NOW, PCA, FFT, "
-  "signos vitales.")
+# =================================================================== ÍNDICE
+H1("Contenido")
+P("1. Introducción y contexto<br/>"
+  "2. Planteamiento del problema<br/>"
+  "3. Objetivos<br/>"
+  "4. Marco teórico y antecedentes<br/>"
+  "5. Metodología y desarrollo<br/>"
+  "6. Resultados<br/>"
+  "7. Análisis y discusión<br/>"
+  "8. Conclusiones y recomendaciones<br/>"
+  "9. Agradecimientos y contacto<br/>"
+  "10. Bibliografía", "left")
 
-# =================================================================== 1
-H1("1. Introducción y objetivos")
+# =================================================================== 2. INTRODUCCIÓN
+H1("1. Introducción y contexto")
 P("Para demodular una trama Wi-Fi, el receptor estima cómo el canal ha distorsionado la "
-  "señal. Esa estimación, la CSI, depende de todos los caminos por los que viaja la onda, "
-  "incluidos los que rebotan en las personas. Cuando alguien se mueve o respira, la CSI "
-  "cambia de forma medible, lo que permite detectar presencia y signos vitales sin "
-  "cámaras ni sensores en contacto con el cuerpo [3, 4].")
-P("Los trabajos de referencia usan tarjetas de red de PC con varias antenas [6]. El "
-  "objetivo de este proyecto es comprobar qué se puede conseguir con dos ESP32-S3, cada "
-  "uno con una sola antena. Los objetivos concretos son:")
-P("• Programar una placa como transmisor y otra como receptor de CSI con ESP-IDF.<br/>"
-  "• Leer los datos en tiempo real en un PC y representarlos como una textura 2D.<br/>"
-  "• Detectar automáticamente si hay una persona y si se está moviendo.<br/>"
-  "• Estimar la frecuencia respiratoria y evaluar si se puede estimar el pulso.")
+  "señal. Esa estimación se llama <i>Channel State Information</i> (CSI) y depende de "
+  "todos los caminos por los que viaja la onda, incluidos los que rebotan en las personas. "
+  "Cuando alguien se mueve o respira, la CSI cambia de forma medible. Esto permite detectar "
+  "presencia y estimar la respiración sin cámaras y sin sensores en contacto con el "
+  "cuerpo [3, 4].")
+P("El tema es actual por tres razones. Primero, los routers y dispositivos Wi-Fi ya están "
+  "instalados en casi todos los edificios, así que el sensado puede reutilizar una "
+  "infraestructura existente. Segundo, el IEEE publicó en 2025 la enmienda 802.11bf, que "
+  "define el sensado WLAN dentro del propio estándar Wi-Fi [8]. Tercero, hay aplicaciones "
+  "donde una cámara no es aceptable por privacidad, como la detección de presencia en "
+  "domótica o la vigilancia del sueño y de personas mayores.")
+P("En este proyecto se construyó un sistema de este tipo con dos microcontroladores "
+  "ESP32-S3-N16R8, programados con ESP-IDF, y un programa en Python que procesa la señal "
+  "en tiempo real.")
 
-# =================================================================== 2
-H1("2. Fundamentos")
-H2("2.1 OFDM y CSI")
+# =================================================================== 3. PROBLEMA
+H1("2. Planteamiento del problema")
+P("Los trabajos de referencia en sensado con CSI usan tarjetas de red de PC con varias "
+  "antenas y herramientas de captura específicas [6]. Ese equipo es más caro y menos "
+  "accesible que un microcontrolador. El ESP32-S3 sí entrega CSI, pero con limitaciones: "
+  "una sola antena, valores cuantizados a 8 bits, relojes de TX y RX sin sincronizar y "
+  "una conexión al PC por puerto serie.")
+P("Además, por defecto ESP-NOW (el protocolo de Espressif para enviar tramas sin punto de "
+  "acceso) transmite a 1 Mbps en 802.11b, que no es OFDM y no produce CSI útil.")
+P("La pregunta que guía el proyecto es: <b>¿se puede, con dos ESP32-S3 de una antena, "
+  "detectar en tiempo real la presencia y el movimiento de una persona y estimar su "
+  "frecuencia respiratoria y su pulso a partir de la amplitud de la CSI?</b>")
+
+# =================================================================== 4. OBJETIVOS
+H1("3. Objetivos")
+H2("3.1 Objetivo general")
+P("Desarrollar un sistema con dos ESP32-S3 (transmisor y receptor) y un programa en PC que, "
+  "a partir de la amplitud de la CSI de Wi-Fi, detecte en tiempo real la presencia y el "
+  "movimiento de una persona y estime su frecuencia respiratoria y cardiaca.")
+H2("3.2 Objetivos específicos")
+TABLA([["#", "Objetivo específico", "Indicador medible"],
+       ["OE1", "Programar el TX para emitir tramas OFDM y el RX para capturar su CSI y "
+        "enviarla al PC.", "100 tramas/s con 52 subportadoras útiles por trama."],
+       ["OE2", "Representar la CSI en tiempo real como una textura 2D "
+        "(subportadora × tiempo).", "52 subportadoras × 15 s, refresco de 2 Hz."],
+       ["OE3", "Clasificar automáticamente el entorno en VACÍO, PERSONA QUIETA o "
+        "MOVIMIENTO.", "Una decisión cada 0,1 s; detectar movimientos de 0,6 s "
+        "independientemente del refresco de la pantalla."],
+       ["OE4", "Estimar la frecuencia respiratoria y evaluar si se puede estimar el "
+        "pulso.", "Error menor que la resolución espectral (≈ 2 rpm) con señal de "
+        "referencia conocida."]],
+      [1.2, 8, 6.6], "Objetivos específicos e indicadores.")
+
+# =================================================================== 5. MARCO TEÓRICO
+H1("4. Marco teórico y antecedentes")
+H2("4.1 OFDM y CSI")
 P("En 802.11n a 2,4 GHz con 20 MHz de ancho de banda, el canal se divide en 64 "
   "subportadoras separadas Δf = 312,5 kHz (OFDM) [7]. Al comienzo de cada trama se "
   "transmite una secuencia conocida, el <i>Legacy Long Training Field</i> (L-LTF), con "
@@ -232,7 +263,7 @@ P("Solo se usa la amplitud. La fase medida incluye desfases que cambian en cada 
   "no tienen unidades físicas (dependen de la potencia del TX y del control automático de "
   "ganancia del RX), por lo que todo el análisis trabaja con variaciones relativas.")
 
-H2("2.2 Efecto del cuerpo sobre la amplitud")
+H2("4.2 Efecto del cuerpo sobre la amplitud")
 P("La señal llega por varios caminos. Separando los estáticos (paredes, muebles, camino "
   "directo) del que se refleja en el tórax, de longitud d(t):")
 EQ(r"H_k(t) = H_{s,k} + a_d\, e^{-j 2\pi d(t)/\lambda}")
@@ -243,13 +274,13 @@ EQ(r"A_k(t) \approx |H_{s,k}| + |a_d|\cos\left(\theta_{k0} + \dfrac{4\pi\, x(t)}
 P("De esta expresión salen las tres ideas que guían el procesado:")
 P("<b>a) Cada subportadora responde distinto.</b> El ángulo inicial θ<sub>k0</sub> es "
   "diferente en cada subportadora, así que unas ven la respiración con más fuerza que otras "
-  "y algunas en contrafase. Por eso se combinan las 52 con PCA (sección 4.6) en lugar de "
+  "y algunas en contrafase. Por eso se combinan las 52 con PCA (sección 5.10) en lugar de "
   "usar una sola o su media.")
 P("<b>b) Aparecen armónicos.</b> Si la respiración es x(t) = D·sin(2πf<sub>b</sub>t), el "
   "coseno de una señal senoidal no es senoidal: la amplitud contiene componentes en "
   "f<sub>b</sub>, 2f<sub>b</sub>, 3f<sub>b</sub>… Con 15 rpm (0,25 Hz), el quinto armónico "
   "cae en 1,25 Hz = 75 lpm, dentro de la banda del pulso. Por eso se excluyen al buscar el "
-  "pulso (sección 4.7).")
+  "pulso (sección 5.11).")
 P("<b>c) El latido es muy débil.</b> La variación del ángulo es β = 4πD/λ. Para β pequeño, "
   "la componente fundamental es proporcional a β, es decir, al desplazamiento D:")
 TABLA([["Fenómeno", "D", "β = 4πD/λ (rad)"],
@@ -260,9 +291,45 @@ P("La señal del latido es unas 24 veces menor en amplitud que la de la respirac
   "(unos 28 dB menos en potencia). Esto explica por qué la estimación del pulso es "
   "experimental.")
 
-# =================================================================== 3
-H1("3. Diseño del sistema")
-H2("3.1 Arquitectura")
+H2("4.3 Antecedentes")
+P("Halperin et al. publicaron en 2011 una herramienta para obtener CSI de tarjetas Intel "
+  "5300, que hizo posible gran parte de la investigación posterior [6]. Liu et al. "
+  "siguieron la respiración y el ritmo cardiaco durante el sueño con equipos Wi-Fi "
+  "comerciales [4], y Wang et al. estudiaron cómo la posición y la orientación de la "
+  "persona afectan la detección de la respiración [3]. Wang, Yang y Mao usaron además la "
+  "fase de la CSI, previa corrección de los desfases [5]. Espressif documenta la captura "
+  "de CSI en el ESP32 y publica ejemplos en su repositorio ESP-CSI [1, 2]. Este proyecto "
+  "adapta esas ideas al ESP32-S3 usando solo la amplitud.")
+
+# =================================================================== 6. METODOLOGÍA
+H1("5. Metodología y desarrollo")
+H2("5.1 Materiales y herramientas")
+TABLA([["Tipo", "Elemento", "Uso"],
+       ["Hardware", "2 × ESP32-S3-N16R8", "Una placa como TX y otra como RX"],
+       ["Hardware", "Cable USB y PC con Linux", "Alimentación, programación y lectura "
+        "del RX"],
+       ["Firmware", "ESP-IDF en Visual Studio Code", "Compilar y grabar el TX y el RX "
+        "(lenguaje C)"],
+       ["Software", "Python 3 con NumPy, SciPy, Matplotlib y pySerial [9, 10]",
+        "Lectura del puerto serie, procesado y visualización"],
+       ["Control", "Git y GitHub", "Versionado del código y la documentación"]],
+      [2.4, 6.4, 7], "Materiales y herramientas.")
+
+H2("5.2 Fases del desarrollo")
+TABLA([["Fase", "Actividad", "Resultado"],
+       ["1", "Estudio de OFDM, CSI y del API de CSI del ESP32", "Elección de ESP-NOW "
+        "a HT20 MCS0 y captura solo del L-LTF"],
+       ["2", "Firmware del transmisor", "100 tramas/s en el canal 11"],
+       ["3", "Firmware del receptor", "Línea CSI_DATA por cada trama del TX"],
+       ["4", "Programa del PC y generador de señal sintética", "Procesado verificable "
+        "con valores conocidos"],
+       ["5", "Pruebas con las dos placas", "Detección de presencia y movimiento"],
+       ["6", "Corrección de la pérdida de movimientos en la interfaz", "Detección en "
+        "un hilo propio a 10 Hz"],
+       ["7", "Documentación", "Repositorio, informe y presentación"]],
+      [1.2, 7.8, 6.8], "Fases seguidas.")
+
+H2("5.3 Arquitectura")
 CODE("  ┌──────────┐  ESP-NOW, 100 tramas/s   ┌──────────┐  USB serie  ┌────────────────┐\n"
      "  │ ESP32-S3 │ ))))  HT20 MCS0  )))) ── │ ESP32-S3 │ ──────────► │ PC: Python     │\n"
      "  │    TX    │      canal 11 2,4 GHz    │    RX    │ CSI_DATA,...│ csi_viewer.py  │\n"
@@ -272,17 +339,15 @@ P("Las placas se colocan a 1–3 m, a la altura del tórax, con línea de visió
   "persona se sitúa entre ellas, que es donde su cuerpo más altera el camino de la señal. "
   "El TX solo necesita alimentación; el RX va conectado al PC.")
 
-H2("3.2 Firmware del transmisor")
+H2("5.4 Firmware del transmisor")
 P("El TX inicializa la radio en modo estación sin asociarse a ningún punto de acceso, en el "
   "canal 11, con 20 MHz de ancho de banda y sin ahorro de energía, que dormiría la radio y "
   "volvería irregular la cadencia. Fija su MAC a 1a:00:00:00:00:01 para que el RX pueda "
   "filtrar sus tramas, y envía en difusión un paquete de 8 bytes cada 10 ms con "
-  "vTaskDelayUntil, que mantiene el periodo sin acumular deriva.")
-P("Se fuerza la tasa HT20 MCS0 con esp_now_set_peer_rate_config [1]. Por defecto ESP-NOW "
-  "transmite a 1 Mbps en 802.11b, que no es OFDM y no contiene L-LTF, por lo que no "
-  "produciría CSI útil.")
+  "vTaskDelayUntil, que mantiene el periodo sin acumular deriva. La tasa HT20 MCS0 se "
+  "fuerza con esp_now_set_peer_rate_config [1].")
 
-H2("3.3 Firmware del receptor")
+H2("5.5 Firmware del receptor")
 P("El RX configura la radio igual que el TX, activa el modo promiscuo y habilita la "
   "captura de CSI solo del L-LTF (64 subportadoras × 2 bytes = 128 bytes por trama) [1, 2]. "
   "La función de retrollamada descarta las tramas de otras MAC, copia los datos a una cola "
@@ -293,11 +358,9 @@ P("Cada línea ocupa unos 600 bytes; a 100 Hz son ~60 kB/s, que caben en un UART
   "921 600 baudios (~92 kB/s). La conversión de enteros a texto usa una función propia "
   "porque 128 llamadas a printf por línea saturan la CPU.")
 
-H2("3.4 Software en el PC")
+H2("5.6 Programa del PC")
 P("El programa csi_viewer.py se organiza en tres hilos para que la detección no dependa "
-  "del refresco de la pantalla (Tabla 2). En una primera versión la detección se calculaba "
-  "al dibujar cada fotograma y, con la interfaz en el navegador (WebAgg), se perdían "
-  "movimientos cortos.")
+  "del refresco de la pantalla:")
 TABLA([["Hilo", "Función", "Frecuencia"],
        ["Lector", "Lee el puerto serie, calcula A<sub>k</sub> y lo guarda en un buffer "
         "circular de 40 s", "100 tramas/s"],
@@ -306,23 +369,18 @@ TABLA([["Hilo", "Función", "Frecuencia"],
        ["Interfaz", "Solo dibuja los resultados", "2 Hz"]],
       [2.6, 9.8, 3.4], "Hilos del programa del PC.")
 P("Cada cambio de estado se imprime en la terminal con la hora y, opcionalmente, se "
-  "registran índice y estado cada 0,1 s en un CSV.")
-
-# =================================================================== 4
-H1("4. Procesado de señal")
-pendiente.append(Paragraph("La Tabla 3 resume la cadena de procesado; las secciones "
-                           "siguientes detallan cada paso.", S["body"]))
+  "registran índice y estado cada 0,1 s en un CSV. La cadena de procesado completa es:")
 TABLA([["Paso", "Entrada", "Salida"],
-       ["Remuestreo (4.1)", "tramas irregulares × 52", "N × 52 a 50 Hz"],
-       ["Índice de movimiento (4.3)", "últimos 3 s (150 × 52)", "M (un número)"],
-       ["Índice respiratorio (4.3)", "últimos 12 s (600 × 52)", "B (un número)"],
-       ["Calibración y z-score (4.4)", "M, B", "z<sub>mov</sub>, z<sub>resp</sub>"],
-       ["Estados (4.5)", "z<sub>mov</sub>, z<sub>resp</sub>", "VACÍO / QUIETA / MOVIMIENTO"],
-       ["PCA (4.6)", "últimos 30 s filtrados (1500 × 52)", "una curva de 1500 puntos"],
-       ["Espectro (4.7)", "curva de 1500 puntos", "rpm, lpm y calidad q"]],
+       ["Remuestreo (5.7)", "tramas irregulares × 52", "N × 52 a 50 Hz"],
+       ["Índice de movimiento (5.8)", "últimos 3 s (150 × 52)", "M (un número)"],
+       ["Índice respiratorio (5.8)", "últimos 12 s (600 × 52)", "B (un número)"],
+       ["Calibración y z-score (5.9)", "M, B", "z<sub>mov</sub>, z<sub>resp</sub>"],
+       ["Estados (5.9)", "z<sub>mov</sub>, z<sub>resp</sub>", "VACÍO / QUIETA / MOVIMIENTO"],
+       ["PCA (5.10)", "últimos 30 s filtrados (1500 × 52)", "una curva de 1500 puntos"],
+       ["Espectro (5.11)", "curva de 1500 puntos", "rpm, lpm y calidad q"]],
       [4.6, 5.8, 5.4], "Cadena de procesado.")
 
-H2("4.1 Remuestreo")
+H2("5.7 Remuestreo y filtros")
 P("Las tramas no llegan exactamente cada 10 ms (pérdidas y variación del retardo). Los "
   "filtros y la FFT requieren muestras equiespaciadas, así que cada subportadora se "
   "interpola linealmente sobre una rejilla de f<sub>s</sub> = 50 Hz:")
@@ -330,8 +388,6 @@ EQ(r"A(t_g) = A_i + (A_{i+1} - A_i)\,\dfrac{t_g - t_i}{t_{i+1} - t_i}")
 P("La frecuencia de Nyquist resultante, 25 Hz, supera con margen la componente más rápida "
   "de interés (2 Hz). La marca de tiempo del ESP32 es un entero de 32 bits en µs que se "
   "desborda cada ~71 min; se corrige sumando 2³² cuando el tiempo retrocede más de 2³¹ µs.")
-
-H2("4.2 Filtros")
 P("Se usan filtros Butterworth, cuya respuesta en magnitud es:")
 EQ(r"|H(f)|^2 = \dfrac{1}{1 + (f/f_c)^{2N}}")
 P("Se implementan como secciones de segundo orden (SOS), necesarias por estabilidad "
@@ -349,7 +405,7 @@ TABLA([["Uso", "Tipo", "Banda", "Orden", "Aplicación"],
 FIGURA("fig2_filtros.png", 13, "Respuesta en magnitud de los filtros usados "
        "(los de ida y vuelta se muestran como |H(f)|²).")
 
-H2("4.3 Índices de movimiento y de respiración")
+H2("5.8 Índices de movimiento y de respiración")
 P("Cada 0,1 s se toman los últimos 3 s y, por subportadora, se aplica primero una "
   "mediana de 3 muestras, que elimina errores de una sola trama sin borrar cambios que "
   "duran varias muestras:")
@@ -366,7 +422,7 @@ P("El índice respiratorio B se calcula cada 1 s con la misma fórmula, pero sob
   "últimos 12 s, sin mediana y con el paso banda de 0,1–0,6 Hz en lugar del paso alto. "
   "Mide cuánta energía hay en el ritmo de la respiración.")
 
-H2("4.4 Calibración y z-score")
+H2("5.9 Calibración, z-score y estados")
 P("Durante los primeros 10 s, con la sala vacía, se acumulan valores de M y se estima su "
   "nivel normal con la mediana y la MAD (desviación absoluta mediana), que no se ven "
   "afectadas por valores aislados:")
@@ -379,8 +435,6 @@ P("El factor 1,4826 hace que la MAD equivalga a la desviación típica si los da
   "subportadoras:")
 EQ(r"z_{\mathrm{mov}} = \dfrac{M - \mu_0}{\sigma_0}, \qquad "
    r"z_{\mathrm{resp}} = \dfrac{B - \mu_B}{\sigma_B}")
-
-H2("4.5 Clasificación de estados")
 TABLA([["Estado", "Condición", "Persistencia"],
        ["CALIBRANDO", "aún no hay referencia", "hasta terminar la calibración"],
        ["MOVIMIENTO", "z<sub>mov</sub> > 15", "2 s tras el último disparo"],
@@ -390,9 +444,9 @@ TABLA([["Estado", "Condición", "Persistencia"],
 P("La persistencia evita que el estado oscile durante las pausas naturales de la "
   "respiración o del movimiento. Por el término 0,05·μ<sub>0</sub>, el umbral "
   "z<sub>mov</sub> > 15 exige que M supere al menos 1,75·μ<sub>0</sub>. Los umbrales son "
-  "empíricos y configurables.")
+  "empíricos y configurables (--k-motion, --k-presence, --calib).")
 
-H2("4.6 Combinación de subportadoras con PCA")
+H2("5.10 Combinación de subportadoras con PCA")
 P("Para los signos vitales se toman los últimos 30 s (N = 1500 muestras), se recortan los "
   "valores extremos de cada subportadora con un filtro de Hampel:")
 EQ(r"a_k \leftarrow \mathrm{clip}\left(a_k,\; \mathrm{med}_k - 3\cdot 1.4826\cdot "
@@ -406,10 +460,10 @@ EQ(r"C = X^{T}X, \qquad C\,w = \lambda_{\max}\, w, \qquad y = X\,w")
 P("La respiración está presente en todas las subportadoras a la vez y el ruido no, así que "
   "la dirección de máxima varianza es la que alinea la respiración. Los pesos obtenidos "
   "pueden ser negativos, lo que da la vuelta a las subportadoras en contrafase "
-  "(sección 2.2a); una media simple las sumaría con signo opuesto y se cancelarían. En "
+  "(sección 4.2a); una media simple las sumaría con signo opuesto y se cancelarían. En "
   "el código el cálculo se hace con numpy.linalg.eigh sobre la matriz 52 × 52.")
 
-H2("4.7 Estimación de la frecuencia")
+H2("5.11 Estimación de la frecuencia")
 P("Sobre la curva y se calcula el espectro de potencia con ventana de Hann y FFT de "
   "8192 puntos (rellenando con ceros):")
 EQ(r"P(f) = \left|\sum_{n=0}^{N-1} y[n]\,w[n]\,e^{-j2\pi f n/f_s}\right|^2, "
@@ -432,19 +486,17 @@ P("<b>Armónicos.</b> Para el pulso se excluyen las frecuencias que cumplen "
   "estimada. Con 15 rpm esto elimina el 46 % de la banda del pulso.")
 P("<b>Valor mostrado.</b> Es la mediana de las últimas 7 medidas aceptadas, una por "
   "segundo.")
-FIGURA("fig4_espectro.png", 15, "Espectros de la señal respiratoria y cardiaca obtenidos "
-       "con el código del visor (simulación con 15 rpm y 72 lpm). En gris, los armónicos "
-       "excluidos.")
 
-# =================================================================== 5
-H1("5. Validación y resultados")
-H2("5.1 Validación con señal sintética")
-P("El visor incluye un generador sintético (opción --simulate): 52 subportadoras con nivel "
-  "base aleatorio, ruido gaussiano (σ = 0,15), respiración de 0,25 Hz (15 rpm) y latido de "
-  "1,2 Hz (72 lpm) con ganancias distintas por subportadora, y ráfagas de ruido (σ = 2,5) "
-  "como movimiento. El guion fue: 0–30 s vacío, persona quieta desde 30 s, movimiento corto "
-  "(0,6 s) en 45 s y largo entre 60 y 67 s. La interfaz se forzó a 0,6 fotogramas por "
-  "segundo para comprobar que la detección no depende de ella.")
+# =================================================================== 7. RESULTADOS
+H1("6. Resultados")
+H2("6.1 Validación con señal sintética")
+P("Para comprobar el procesado con valores conocidos, el visor incluye un generador "
+  "sintético (opción --simulate): 52 subportadoras con nivel base aleatorio, ruido "
+  "gaussiano (σ = 0,15), respiración de 0,25 Hz (15 rpm) y latido de 1,2 Hz (72 lpm) con "
+  "ganancias distintas por subportadora, y ráfagas de ruido (σ = 2,5) como movimiento. El "
+  "guion fue: 0–30 s vacío, persona quieta desde 30 s, movimiento corto (0,6 s) en 45 s y "
+  "largo entre 60 y 67 s. La interfaz se forzó a 0,6 fotogramas por segundo para comprobar "
+  "que la detección no depende de ella.")
 TABLA([["Magnitud", "Valor real", "Resultado"],
        ["Respiración", "15 rpm", "15,0 rpm (q = 0,58)"],
        ["Pulso", "72 lpm", "71,4 lpm"],
@@ -455,34 +507,67 @@ TABLA([["Magnitud", "Valor real", "Resultado"],
        ["Tramas recibidas", "100 /s", "100,0 /s"]],
       [4.6, 3.4, 7.8], "Resultados con señal sintética.")
 P("* La duración incluye la ventana de 1 s del índice y los 2 s de persistencia.")
-P("El error de 0,6 lpm en el pulso está dentro de la resolución espectral de la sección "
-  "4.7. La Figura 3 muestra la interfaz al final de la prueba.")
+FIGURA("fig4_espectro.png", 15, "Espectros de la señal respiratoria y cardiaca obtenidos "
+       "con el código del visor (simulación con 15 rpm y 72 lpm). En gris, los armónicos "
+       "excluidos.")
+
+H2("6.2 Prototipo: interfaz en tiempo real")
 FIGURA(os.path.join(RAIZ, "csi_rx", "tools", "preview_simulado.png"), 15.5,
        "Interfaz en tiempo real: textura 2D (arriba), franja de estados de 60 s, índice de "
        "movimiento con umbrales, panel de estado y señales de respiración y pulso.")
 
-H2("5.2 Rendimiento")
-P("Inicialmente cada cálculo de signos vitales tardaba unos 150 ms, porque la biblioteca "
-  "de álgebra lineal (BLAS) repartía matrices de 52 × 52 entre 8 hilos y la sincronización "
-  "costaba más que el cálculo. Limitando BLAS a un hilo bajó a 4 ms. Además, la PCA se "
-  "calcula con los autovectores de la matriz 52 × 52 en lugar de una descomposición en "
-  "valores singulares de la matriz 1500 × 52. Un ciclo completo de procesado tarda unos "
-  "20 ms, frente a los 100 ms disponibles.")
+H2("6.3 Rendimiento")
+P("Un ciclo completo de procesado tarda unos 20 ms, frente a los 100 ms disponibles entre "
+  "dos decisiones. El cálculo de signos vitales tarda unos 4 ms (sección 7.2).")
 
-H2("5.3 Prueba con el hardware")
+H2("6.4 Prueba con el hardware")
 P("Con las dos placas desplegadas y el RX conectado al PC, el sistema recibió las tramas "
   "del TX y detectó la presencia y el movimiento de una persona entre las placas, que "
   "también se apreciaban en la textura 2D. No se ha realizado todavía una medición "
   "cuantitativa de la respiración y el pulso frente a una referencia (contando "
-  "respiraciones o con un pulsioxímetro); queda como trabajo pendiente.")
+  "respiraciones o con un pulsioxímetro).")
 
-# =================================================================== 6
-H1("6. Limitaciones")
+# =================================================================== 8. ANÁLISIS
+H1("7. Análisis y discusión")
+H2("7.1 Interpretación de los resultados")
+P("Con señal sintética, la respiración se recuperó sin error (15,0 rpm) y el pulso con "
+  "0,6 lpm de error, menor que la resolución espectral de 2 rpm de la sección 5.11. Esto "
+  "confirma que el procesado (remuestreo, filtros, PCA y FFT) funciona cuando la señal "
+  "sigue el modelo de la sección 4.2. No demuestra que funcione igual con una persona "
+  "real, porque la señal sintética no reproduce todos los efectos del entorno.")
+P("El movimiento de 0,6 s se detectó aunque la pantalla se refrescaba solo 0,6 veces por "
+  "segundo, y se registraron 10 estados por segundo sin huecos. Por tanto, la decisión es "
+  "independiente de la interfaz. En el hardware, la detección de presencia y movimiento "
+  "concuerda con el modelo: el movimiento cambia mucho los caminos reflejados y produce "
+  "variaciones grandes y fáciles de distinguir del nivel de la sala vacía.")
+P("El pulso es el resultado menos fiable. El modelo predice una señal unas 24 veces menor "
+  "que la respiratoria, y el ESP32 cuantiza la CSI con 8 bits, así que en el hardware es "
+  "probable que quede por debajo del ruido.")
+
+H2("7.2 Dificultades encontradas y soluciones")
+TABLA([["Dificultad", "Causa", "Solución"],
+       ["CSI sin información útil", "ESP-NOW transmite por defecto a 1 Mbps en 802.11b, "
+        "que no es OFDM", "Forzar HT20 MCS0 con esp_now_set_peer_rate_config"],
+       ["Tramas ajenas en el RX", "El modo promiscuo captura todas las redes del canal",
+        "MAC fija en el TX y filtro por MAC en el RX"],
+       ["CPU del RX saturada", "128 llamadas a printf por línea", "Conversión propia de "
+        "enteros a texto"],
+       ["Se perdían movimientos cortos", "La detección se calculaba al dibujar, y la "
+        "interfaz web (WebAgg) refresca de forma irregular", "Hilo de procesado propio a "
+        "10 Hz, independiente de la interfaz"],
+       ["El filtro de valores atípicos borraba el movimiento", "Hampel recortaba los "
+        "picos, que son justamente el movimiento", "Mediana de 3 muestras en el índice "
+        "de movimiento"],
+       ["Procesado lento (150 ms)", "BLAS repartía matrices de 52 × 52 entre 8 hilos",
+        "Limitar BLAS a 1 hilo y calcular la PCA con eigh de XᵀX: 4 ms"],
+       ["Armónicos de la respiración en la banda del pulso", "No linealidad del coseno "
+        "(sección 4.2b)", "Excluir k·f<sub>b</sub> (k = 2…8) al buscar el pulso"]],
+      [4, 5.6, 6.2], "Dificultades y cómo se resolvieron.")
+
+H2("7.3 Limitaciones")
 P("• <b>Sin localización.</b> Un único enlace TX–RX indica si algo altera el canal, no "
   "dónde. Para localizar a una persona harían falta tres o más enlaces.<br/>"
-  "• <b>Pulso.</b> La señal cardiaca es ~24 veces menor que la respiratoria (sección 2.2c) "
-  "y el ESP32 cuantiza la CSI con 8 bits. El valor de pulso es experimental y no tiene "
-  "validez médica.<br/>"
+  "• <b>Pulso.</b> El valor de pulso es experimental y no tiene validez médica.<br/>"
   "• <b>Una sola persona.</b> Con varias personas las respiraciones se mezclan.<br/>"
   "• <b>Calibración.</b> Mover una placa o un mueble cambia los caminos estáticos y obliga "
   "a recalibrar.<br/>"
@@ -491,21 +576,42 @@ P("• <b>Sin localización.</b> Un único enlace TX–RX indica si algo altera 
   "• <b>PCA con ruido alto.</b> Si la respiración es débil frente al ruido (persona lejos de "
   "la línea TX–RX), la dirección de máxima varianza puede corresponder al ruido.")
 
-# =================================================================== 7
-H1("7. Conclusiones y trabajo futuro")
-P("Se ha construido un sistema completo de sensado Wi-Fi con dos ESP32-S3: firmware de "
-  "transmisión y captura de CSI, y un programa de procesado en tiempo real. La detección "
-  "de movimiento y presencia funciona con el hardware real, y el procesado recupera con "
-  "precisión la respiración en simulación. El modelo de la sección 2.2 explica por qué hay "
-  "que combinar subportadoras, por qué se excluyen los armónicos y por qué el pulso es "
-  "difícil de medir.")
-P("Como trabajo futuro se proponen: (1) validar la respiración y el pulso con una "
-  "referencia real; (2) incorporar la fase tras corregir los desfases de reloj [5]; "
-  "(3) reducir la latencia de la estimación; y (4) añadir más receptores para localizar a "
-  "la persona.")
+# =================================================================== 9. CONCLUSIONES
+H1("8. Conclusiones y recomendaciones")
+H2("8.1 Respuesta a los objetivos")
+TABLA([["Objetivo", "Resultado", "Estado"],
+       ["OE1. TX y RX de CSI", "Firmware funcionando con las dos placas; 100 tramas/s y 52 "
+        "subportadoras verificadas en la cadena de procesado", "Cumplido"],
+       ["OE2. Textura 2D", "52 subportadoras × 15 s, refresco de 2 Hz", "Cumplido"],
+       ["OE3. Clasificación de estados", "Decisión cada 0,1 s; movimiento de 0,6 s "
+        "detectado en simulación; presencia y movimiento detectados con el hardware",
+        "Cumplido"],
+       ["OE4. Respiración y pulso", "15,0 rpm (real 15) y 71,4 lpm (real 72) en "
+        "simulación; sin validar con una persona real", "Parcial"]],
+      [4, 9, 2.8], "Cumplimiento de los objetivos específicos.")
+P("Respecto a la pregunta del planteamiento: con dos ESP32-S3 de una antena sí se pueden "
+  "detectar en tiempo real la presencia y el movimiento de una persona usando solo la "
+  "amplitud de la CSI. La estimación de la respiración funciona en simulación y queda por "
+  "confirmar con el hardware. La del pulso es experimental, y el modelo físico explica por "
+  "qué es difícil.")
+H2("8.2 Recomendaciones y trabajo futuro")
+P("• Validar la respiración contando respiraciones y el pulso con un pulsioxímetro, "
+  "registrando ambos a la vez que la CSI (opciones --save y --log).<br/>"
+  "• Incorporar la fase de la CSI tras corregir los desfases de reloj [5].<br/>"
+  "• Reducir la latencia de la estimación con ventanas más cortas o solapadas.<br/>"
+  "• Añadir más receptores para localizar a la persona.<br/>"
+  "• Usar 921 600 baudios en el PC para no perder tramas por el puerto serie.")
 
-# =================================================================== REFS
-H1("Referencias")
+# =================================================================== 10. CIERRE
+H1("9. Agradecimientos y contacto")
+P(f"Agradezco al docente {DATOS['profesor']} su orientación durante el curso de "
+  f"{DATOS['asignatura']}.")
+P(f"<b>Autor:</b> {DATOS['autor']}<br/>"
+  f"<b>Contacto:</b> {DATOS['contacto']}<br/>"
+  f"<b>Repositorio:</b> {DATOS['repo']}", "left")
+
+# =================================================================== 11. BIBLIOGRAFÍA
+H1("10. Bibliografía")
 for r in (
     "[1] Espressif Systems. <i>ESP-IDF Programming Guide: Wi-Fi Driver – Wi-Fi Channel "
     "State Information</i>. https://docs.espressif.com/projects/esp-idf/",
@@ -522,27 +628,14 @@ for r in (
     "traces with channel state information». <i>ACM SIGCOMM CCR</i>, 41(1), 2011.",
     "[7] IEEE Std 802.11-2020. <i>Wireless LAN Medium Access Control (MAC) and Physical "
     "Layer (PHY) Specifications</i>.",
+    "[8] IEEE Std 802.11bf-2025. <i>Amendment: Enhancements for Wireless "
+    "LAN Sensing</i>. https://standards.ieee.org/ieee/802.11bf/11574/",
+    "[9] C. R. Harris et al. «Array programming with NumPy». <i>Nature</i>, 585, "
+    "357–362, 2020.",
+    "[10] P. Virtanen et al. «SciPy 1.0: fundamental algorithms for scientific computing "
+    "in Python». <i>Nature Methods</i>, 17, 261–272, 2020.",
 ):
     P(r, "ref")
-
-# =================================================================== ANEXO
-H1("Anexo A. Parámetros configurables")
-TABLA([["Parámetro", "Dónde", "Valor", "Efecto"],
-       ["CSI_CHANNEL", "firmware TX y RX", "11", "canal Wi-Fi; debe coincidir"],
-       ["CSI_SEND_HZ", "firmware TX", "100", "tramas por segundo"],
-       ["--fs", "visor", "50 Hz", "frecuencia de remuestreo"],
-       ["--calib", "visor", "10 s", "duración de la calibración"],
-       ["--k-motion", "visor", "15", "umbral z de movimiento"],
-       ["--k-presence", "visor", "4", "umbral z de presencia"],
-       ["--vital-window", "visor", "30 s", "ventana de respiración y pulso"],
-       ["--waterfall", "visor", "15 s", "duración visible de la textura 2D"],
-       ["--log / --save", "visor", "—", "registro de estados / datos crudos"]],
-      [3.3, 3.5, 2, 7], "Parámetros principales.")
-H1("Anexo B. Reproducibilidad")
-P(f"El código fuente, las figuras y este informe se encuentran en {DATOS['repo']}. "
-  "Las figuras se regeneran con <font name='DVM'>docs/figuras/generar_figuras.py</font> y "
-  "el informe con <font name='DVM'>docs/informe/generar_informe.py</font>. La simulación "
-  "se ejecuta con <font name='DVM'>python csi_viewer.py --simulate</font>.", "left")
 
 
 # ---------------------------------------------------------------- páginas
@@ -552,7 +645,7 @@ def pie(canvas, doc):
     canvas.saveState()
     canvas.setFont("DV", 7.5)
     canvas.setFillColor(colors.HexColor("#777777"))
-    canvas.drawString(2 * cm, 1.2 * cm, "Wi-Fi CSI con ESP32-S3 – Informe técnico")
+    canvas.drawString(2 * cm, 1.2 * cm, "Wi-Fi CSI con ESP32-S3 – Informe del proyecto final")
     canvas.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"{doc.page}")
     canvas.setStrokeColor(colors.HexColor("#cccccc"))
     canvas.line(2 * cm, 1.5 * cm, A4[0] - 2 * cm, 1.5 * cm)
@@ -565,3 +658,4 @@ doc = SimpleDocTemplate(SALIDA, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.
                         author=DATOS["autor"])
 doc.build(story, onFirstPage=pie, onLaterPages=pie)
 print("PDF:", SALIDA)
+
