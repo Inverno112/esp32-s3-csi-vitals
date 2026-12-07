@@ -17,3 +17,6 @@ venv/
 # Editores
 .vscode/
 .DS_Store
+
+# Caché de ecuaciones del informe
+docs/informe/_ecuaciones/
