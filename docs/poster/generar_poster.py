@@ -34,7 +34,7 @@ DATOS = {
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
     "profesor": "Oswaldo Rojas Camacho",
-    "programa": "[Programa académico]",
+    "programa": "Ingeniería de Sistemas y Computación",
     "universidad": "Universidad Nacional de Colombia",
     "fecha": "Diciembre de 2026",
     "contacto": "github.com/Inverno112",
