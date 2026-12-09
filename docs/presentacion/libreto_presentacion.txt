@@ -1,0 +1,814 @@
+LIBRETO DE LA PRESENTACIÓN
+Detección de presencia, movimiento y signos vitales con Wi-Fi CSI
+Adrian Alberto Diosa Benavides · Teoría de la información y las comunicaciones
+Universidad Nacional de Colombia · Diciembre de 2026
+
+Cómo usar este libreto
+----------------------
+Cada diapositiva tiene tres partes:
+  DECIR: lo que puedes decir en voz alta, con palabras sencillas.
+  FONDO: la explicación completa, para que entiendas lo que hay detrás y
+         puedas responder preguntas. No hace falta decirlo todo.
+  SI PREGUNTAN: respuestas cortas a preguntas probables.
+Al principio hay un glosario con todas las siglas y variables. Al final, un
+resumen de una línea por diapositiva por si te quedas en blanco.
+Duración orientativa: 1 a 1,5 minutos por diapositiva (unos 25–30 minutos).
+
+
+======================================================================
+GLOSARIO DE SIGLAS
+======================================================================
+Wi-Fi       Nombre comercial de las redes inalámbricas que siguen la norma
+            IEEE 802.11.
+IEEE        Institute of Electrical and Electronics Engineers. Organización
+            que publica normas técnicas, entre ellas la 802.11 (Wi-Fi).
+802.11n     Versión de Wi-Fi de 2009 que usa OFDM y varias antenas.
+802.11b     Versión antigua de Wi-Fi (1999). NO usa OFDM.
+802.11bf    Enmienda de 2025 que añade el sensado con Wi-Fi a la norma.
+WLAN        Wireless Local Area Network: red local inalámbrica.
+CSI         Channel State Information, "información del estado del canal".
+            Es la medida de cómo el camino entre emisor y receptor alteró
+            la señal en cada subportadora. Es la materia prima del proyecto.
+OFDM        Orthogonal Frequency-Division Multiplexing, "multiplexación por
+            división de frecuencias ortogonales". Divide el canal en muchas
+            señales estrechas (subportadoras) que se transmiten a la vez.
+Subportadora  Cada una de esas señales estrechas. En 20 MHz hay 64.
+L-LTF       Legacy Long Training Field, "campo largo de entrenamiento
+            heredado". Secuencia CONOCIDA que va al inicio de cada trama
+            Wi-Fi para que el receptor mida el canal. "Legacy" significa que
+            existe desde versiones anteriores de Wi-Fi.
+HT20        High Throughput, 20 MHz: modo de 802.11n con canal de 20 MHz.
+MCS0        Modulation and Coding Scheme 0: el esquema más robusto de
+            802.11n (modulación BPSK, código a tasa 1/2, 6,5 Mbps).
+BPSK        Binary Phase Shift Keying: cada símbolo es +1 o −1.
+Mbps        Megabits por segundo.
+ESP32-S3    Microcontrolador de Espressif con Wi-Fi y Bluetooth. La versión
+            N16R8 tiene 16 MB de memoria flash y 8 MB de PSRAM.
+ESP-IDF     Espressif IoT Development Framework: el entorno oficial para
+            programar el ESP32 en lenguaje C.
+ESP-NOW     Protocolo de Espressif para enviar tramas Wi-Fi cortas sin
+            conectarse a un router.
+Broadcast   Difusión: el TX envía a todos, sin destinatario concreto.
+TX / RX     Transmisor / receptor.
+MAC         Media Access Control address: la "dirección" de 6 bytes de cada
+            dispositivo de red. Se usa para que el RX reconozca al TX.
+UART        Universal Asynchronous Receiver-Transmitter: el puerto serie por
+            el que el RX envía los datos al PC.
+USB         Universal Serial Bus.
+API         Application Programming Interface: las funciones que ofrece una
+            biblioteca (aquí, las de Wi-Fi del ESP32).
+DC          Direct Current, "corriente continua". En OFDM es la subportadora
+            central (frecuencia 0), que no lleva datos.
+PCA         Principal Component Analysis, "análisis de componentes
+            principales". Combina las 52 subportadoras en una sola señal.
+FFT         Fast Fourier Transform, "transformada rápida de Fourier".
+            Calcula cuánta energía tiene una señal en cada frecuencia.
+Hann        Ventana de Hann (por el meteorólogo Julius von Hann): curva en
+            forma de campana que se aplica antes de la FFT.
+Hampel      Filtro de Hampel (por el estadístico Frank Hampel): recorta los
+            valores absurdos de una señal.
+MAD         Median Absolute Deviation, "desviación absoluta mediana": cuánto
+            se separan los datos de su mediana, medido con otra mediana.
+BLAS        Basic Linear Algebra Subprograms: biblioteca que hace las
+            operaciones con matrices en Python (NumPy).
+eigh        Función de NumPy que calcula autovalores y autovectores de una
+            matriz simétrica.
+PSRAM       Memoria RAM externa del ESP32.
+Hz          Hercio: ciclos por segundo.
+rpm         Respiraciones por minuto.
+lpm         Latidos por minuto.
+dB          Decibelio: escala logarítmica. +10 dB = 10 veces más potencia.
+fps         Fotogramas por segundo (frames per second).
+GHz, MHz, kHz  Mil millones, millón y mil hercios.
+
+======================================================================
+GLOSARIO DE VARIABLES
+======================================================================
+k           Número de subportadora. Va de −26 a +26 sin el 0 (52 en total).
+X_k         Símbolo conocido que el TX envía en la subportadora k (L-LTF).
+Y_k         Lo que el RX recibe en la subportadora k.
+H_k         El canal real en la subportadora k: cuánto atenúa y retrasa.
+N_k         Ruido en la subportadora k.
+Ĥ_k         ("H gorro") La estimación del canal que hace el chip: la CSI.
+R_k, I_k    Parte real e imaginaria de Ĥ_k (números enteros de 8 bits).
+A_k         Amplitud de la subportadora k: |Ĥ_k| = √(R_k² + I_k²).
+|H_s,k|     Parte fija de la señal (camino directo, paredes, muebles).
+a_d         Rebote en el tórax (d de "dinámico"). |a_d| es su tamaño.
+θ_k0        Ángulo inicial del rebote en la subportadora k.
+x(t)        Desplazamiento del pecho en el instante t.
+λ           Longitud de onda. En el canal 11 (2462 MHz): λ = 12,19 cm.
+D           Desplazamiento máximo del pecho (≈ 5 mm respirando,
+            ≈ 0,2 mm por el latido).
+β           Cuánto gira el ángulo del rebote: β = 4πD/λ (en radianes).
+f_s         Frecuencia de muestreo después del remuestreo: 50 Hz.
+M           Índice de movimiento: cuánto se agita la señal rápidamente.
+B           Índice respiratorio: cuánta energía hay en el ritmo de la
+            respiración.
+σ           Desviación típica: cuánto se aleja una señal de su media.
+μ           Media (o, en la calibración, la mediana).
+μ_0, σ_0    Nivel normal de M y cuánto oscila, medidos con la sala vacía.
+μ_B, σ_B    Lo mismo para B.
+z_mov       z-score del movimiento: cuántas veces M se sale de lo normal.
+z_resp      z-score de la respiración, calculado igual con B.
+X           Tabla (matriz) con 30 s de señal: 1500 filas (instantes) ×
+            52 columnas (subportadoras).
+C           Matriz XᵀX de 52 × 52.
+w           Los 52 pesos de la PCA, uno por subportadora.
+λ_max       El mayor autovalor de C (no confundir con la longitud de onda;
+            es la misma letra griega).
+y           La curva combinada: y = X·w.
+P(f)        Espectro de potencia: energía de y en la frecuencia f.
+f*          La frecuencia del pico más alto en la banda.
+f_b         La frecuencia de la respiración (b de "breathing").
+q           Calidad del pico: qué parte de la energía de la banda está en él.
+
+
+======================================================================
+DIAPOSITIVA 1 · Portada
+======================================================================
+DECIR:
+"Buenos días. Mi proyecto se llama Detección de presencia, movimiento y
+signos vitales con Wi-Fi CSI. Usé dos microcontroladores ESP32-S3, uno que
+emite señal Wi-Fi y otro que la recibe, y un programa en Python que
+analiza esa señal en tiempo real para saber si hay alguien entre ellos, si
+se mueve y a qué ritmo respira."
+
+FONDO:
+- "Signos vitales" aquí significa respiración y pulso.
+- "En tiempo real" significa que el sistema decide mientras ocurre: cada
+  0,1 s para el movimiento y cada 1 s para la respiración.
+- ESP-IDF es el entorno con el que se programaron las placas, en C.
+
+
+======================================================================
+DIAPOSITIVA 2 · Sensar personas con la señal Wi-Fi
+======================================================================
+DECIR:
+"La idea es sencilla: una placa emite señal Wi-Fi y otra la recibe. Una
+persona en medio desvía y refleja parte de esa señal. Cuando se mueve o
+respira, la señal que llega cambia, y un programa detecta esos cambios.
+Es un tema actual por tres motivos: el Wi-Fi ya está en casi todos los
+edificios, desde 2025 el sensado forma parte de la propia norma Wi-Fi, y
+no necesita cámaras ni sensores en el cuerpo, lo que es importante para la
+privacidad."
+
+FONDO:
+- Las ondas de radio rebotan en paredes, muebles y personas. El cuerpo
+  humano tiene mucha agua y refleja bien las ondas de 2,4 GHz.
+- IEEE 802.11bf (2025) es la enmienda de la norma Wi-Fi que define cómo
+  los equipos Wi-Fi pueden medir el entorno ("WLAN sensing").
+- Aplicaciones: encender luces si hay alguien (domótica), vigilar el sueño
+  o detectar caídas de personas mayores sin cámaras.
+
+SI PREGUNTAN:
+- ¿Se puede espiar a alguien así? Se detecta que hay alguien y cómo se
+  mueve, no su imagen. Por eso se considera más respetuoso que una cámara.
+
+
+======================================================================
+DIAPOSITIVA 3 · El reto
+======================================================================
+DECIR:
+"Los trabajos de investigación usan tarjetas de red de ordenador con
+varias antenas. Yo quise ver qué se puede hacer con algo mucho más barato:
+un ESP32-S3. El reto es que tiene una sola antena, entrega los datos con
+solo 8 bits, sus relojes y los del emisor no están sincronizados, y por
+defecto su protocolo ESP-NOW transmite en un modo antiguo que no sirve.
+Además, la señal del latido es unas 24 veces más débil que la de la
+respiración. La pregunta del proyecto es: ¿se puede, con esto, detectar
+presencia y movimiento y estimar respiración y pulso?"
+
+FONDO:
+- 8 bits: cada valor de la CSI es un entero entre −128 y 127. Cambios muy
+  pequeños, como el del latido, pueden quedar por debajo del paso mínimo.
+- Relojes sin sincronizar: el TX y el RX tienen cada uno su propio
+  oscilador. La pequeña diferencia entre ellos cambia la FASE medida de
+  forma aleatoria en cada trama. Por eso solo se usa la AMPLITUD.
+- 802.11b (1 Mbps) usa una técnica llamada DSSS (espectro ensanchado), no
+  OFDM, así que no tiene subportadoras ni L-LTF y no da CSI útil.
+- El 24 sale de la diapositiva 6.
+
+
+======================================================================
+DIAPOSITIVA 4 · Objetivo general y específicos
+======================================================================
+DECIR:
+"El objetivo general es detectar en tiempo real presencia y movimiento, y
+estimar respiración y pulso, solo con la amplitud de la CSI. Lo dividí en
+cuatro objetivos medibles: OE1, que el emisor y el receptor funcionen a
+100 tramas por segundo; OE2, mostrar la señal como una imagen en tiempo
+real; OE3, decidir el estado automáticamente cada 0,1 s sin perder ni un
+movimiento de 0,6 s; y OE4, estimar la respiración con un error menor que
+la resolución del método."
+
+FONDO:
+- OE = objetivo específico. "Indicador" = cómo se mide si se cumplió.
+- Trama: cada paquete Wi-Fi que envía el TX. 100 tramas/s = una cada 10 ms.
+- Textura 2D: imagen con el tiempo en un eje y las 52 subportadoras en el
+  otro; el color indica la amplitud. Se refresca 2 veces por segundo.
+- "Resolución ≈ 2 rpm": con 30 s de señal, la FFT no distingue ritmos más
+  cercanos que 1/30 Hz ≈ 0,033 Hz ≈ 2 por minuto (diapositiva 14).
+
+
+======================================================================
+DIAPOSITIVA 5 · Qué mide el receptor: la CSI
+======================================================================
+DECIR:
+"Para entender qué mide el receptor hay que saber cómo funciona Wi-Fi. En
+802.11n con un canal de 20 MHz, la señal se divide en 64 subportadoras,
+como 64 emisoras de radio muy estrechas, separadas 312,5 kHz. Cada trama
+empieza con una secuencia que el receptor ya conoce, el L-LTF. El chip
+compara lo que llegó con lo que esperaba: ese cociente es la CSI. Es un
+número complejo por subportadora. Uso las 52 que llevan señal y solo su
+amplitud, es decir, el tamaño de ese número."
+
+FONDO:
+- 312,5 kHz = 20 MHz / 64.
+- Fórmula de la izquierda del recuadro: Ĥ_k = Y_k / X_k.
+  El canal multiplica lo enviado: Y_k = H_k·X_k + N_k. Como el receptor
+  conoce X_k (el L-LTF es fijo), divide y obtiene Ĥ_k, la estimación del
+  canal H_k. Esa es la CSI.
+- Un número complejo tiene tamaño y ángulo. El tamaño (amplitud) dice
+  cuánto se atenuó la señal; el ángulo (fase) cuánto se retrasó.
+- Amplitud: A_k = √(R_k² + I_k²), el teorema de Pitágoras sobre la parte
+  real R e imaginaria I.
+- Las 52 útiles son k = −26…−1 y +1…+26. Se descartan la central (k = 0,
+  DC) y las de los bordes (guardas), porque no llevan señal.
+- "Sin unidades físicas": el valor depende de la potencia del emisor y de
+  la ganancia automática del receptor. Por eso no importa el valor
+  absoluto, sino cuánto cambia.
+
+SI PREGUNTAN:
+- ¿Por qué no la fase? Porque los relojes sin sincronizar la desordenan en
+  cada trama. Hay métodos para corregirla (PhaseBeat, ref. [5]); quedan
+  como trabajo futuro.
+
+
+======================================================================
+DIAPOSITIVA 6 · Por qué el cuerpo cambia la señal
+======================================================================
+DECIR:
+"Esta es la fórmula central. Al receptor llegan dos cosas a la vez: una
+parte fija, que es la señal directa más los rebotes en paredes y muebles, y
+un rebote en el pecho. El receptor ve la suma. Cuando el pecho se mueve,
+el rebote llega un poquito antes o después y sus crestas se corren
+respecto a las de la parte fija: unas veces se refuerzan y la amplitud
+sube, otras se estorban y baja. La respiración mueve el pecho unos 5 mm y
+el latido unos 0,2 mm, así que la señal del latido es unas 24 veces más
+débil."
+
+FONDO:
+- La fórmula: A_k(t) ≈ |H_s,k| + |a_d|·cos(θ_k0 + 4π·x(t)/λ)
+    |H_s,k|  parte fija.
+    |a_d|    tamaño del rebote en el pecho. Casi no cambia al respirar.
+    cos(...) dice si el rebote se suma (cos = +1) o se resta (cos = −1).
+    θ_k0     ángulo de partida, distinto en cada subportadora.
+    x(t)     cuánto se ha movido el pecho.
+    λ        longitud de onda, 12,19 cm en el canal 11.
+- Por qué 4π: si el pecho avanza x, el rebote recorre 2x menos (ida y
+  vuelta). Una distancia de λ equivale a una vuelta completa (2π), así que
+  2x equivale a 2π·2x/λ = 4π·x/λ. Con λ = 12,19 cm, el ángulo da una vuelta
+  entera cada 6,1 cm de avance del pecho.
+- IMPORTANTE: la amplitud NO cambia porque el rebote pierda energía. Cambia
+  por interferencia: cambia el momento en que llegan las crestas.
+  Ejemplo: parte fija = 1, rebote = 0,3.
+    crestas juntas (0°)        → 1 + 0,3 = 1,3
+    crestas contrarias (180°)  → 1 − 0,3 = 0,7
+  Respirando, el rebote se corre unos 30°: la amplitud oscila entre ~1,18
+  y ~1,04 al ritmo de la respiración.
+- "≈": la fórmula es aproximada porque supone que el rebote es mucho más
+  débil que la parte fija, lo que suele cumplirse.
+- Viñeta 1 (θ_k0 distinto): cada subportadora tiene una frecuencia algo
+  distinta, así que el rebote parte de un ángulo distinto. Unas ven la
+  respiración fuerte, otras débil y otras al revés (en contrafase).
+- Viñeta 2 (picos en 1×, 2×, 3×): el coseno deforma la señal y la
+  respiración real no es una onda perfecta (inspirar suele ser más corto
+  que espirar). Por eso aparecen picos también en el doble, el triple...
+  del ritmo. Se explica en la diapositiva 15.
+- Viñeta 3: para movimientos pequeños, el cambio de amplitud es
+  proporcional a cuánto se mueve el pecho.
+- β = 4πD/λ es cuánto gira el ángulo:
+    respiración: 4π·0,5 cm / 12,19 cm = 0,52 rad (≈ 30°)
+    latido:      4π·0,02 cm / 12,19 cm = 0,021 rad (≈ 1,2°)
+  0,52 / 0,021 ≈ 24. En potencia son unos 28 dB menos.
+
+SI PREGUNTAN:
+- ¿De dónde salen 5 mm y 0,2 mm? Son valores típicos de la literatura,
+  no medidos en este proyecto.
+
+
+======================================================================
+DIAPOSITIVA 7 · Antecedentes
+======================================================================
+DECIR:
+"Este trabajo se apoya en investigaciones anteriores. En 2011 Halperin y
+otros publicaron una herramienta para obtener la CSI de tarjetas Intel, que
+abrió el campo. En 2015 Liu y otros siguieron la respiración y el pulso
+durante el sueño con Wi-Fi comercial. En 2016 Wang y otros estudiaron cómo
+influye la posición de la persona. En 2017 PhaseBeat usó también la fase.
+En 2025 el sensado entró en la norma Wi-Fi. Mi aporte es hacerlo con un
+ESP32-S3 de una antena y solo con la amplitud."
+
+FONDO:
+- Los números entre corchetes son las referencias de la diapositiva 25.
+- La idea común: el cuerpo altera los caminos de la señal y eso queda
+  registrado en la CSI.
+
+
+======================================================================
+DIAPOSITIVA 8 · Materiales y fases
+======================================================================
+DECIR:
+"Usé dos placas ESP32-S3, programadas en C con ESP-IDF desde VS Code, y un
+programa en Python con las bibliotecas NumPy, SciPy, Matplotlib y pySerial.
+El trabajo tuvo siete fases: estudiar OFDM y la CSI, programar el emisor,
+programar el receptor, hacer el programa del PC con una señal simulada para
+probarlo, probar con las placas, corregir un fallo de detección y
+documentar."
+
+FONDO:
+- NumPy: cálculo con matrices. SciPy: filtros y procesado de señal.
+  Matplotlib: gráficas e interfaz. pySerial: leer el puerto serie.
+- La señal sintética (simulada) sirve para comprobar el procesado con
+  valores conocidos: si simulo 15 rpm, el programa debe dar 15 rpm.
+- La fase 6 se explica en la diapositiva 10.
+
+
+======================================================================
+DIAPOSITIVA 9 · Montaje
+======================================================================
+DECIR:
+"El TX emite 100 tramas por segundo. El RX, a entre 1 y 3 metros, captura
+la CSI de cada trama y la envía por USB al PC, donde corre el visor. La
+persona se coloca entre las dos placas, a la altura del pecho, porque ahí
+es donde más altera la señal. Un detalle clave: ESP-NOW transmite por
+defecto en 802.11b, que no genera CSI útil, así que forcé el modo 802.11n
+MCS0."
+
+FONDO:
+- ESP-NOW broadcast: el TX envía sin conectarse a nada; las placas no se
+  "emparejan". El RX escucha y se queda solo con las tramas cuya MAC es la
+  del TX (1a:00:00:00:00:01).
+- HT20 MCS0: 802.11n, 20 MHz, el modo más robusto. Es OFDM, así que tiene
+  L-LTF y CSI. Se fuerza con la función esp_now_set_peer_rate_config.
+- Canal 11 = 2462 MHz, en la banda de 2,4 GHz.
+- 128 bytes por trama: 64 subportadoras × 2 valores (real e imaginario).
+- CSI_DATA es el texto con que empieza cada línea que el RX envía al PC.
+
+
+======================================================================
+DIAPOSITIVA 10 · Software: tres hilos independientes
+======================================================================
+DECIR:
+"El programa del PC hace tres cosas a la vez, en tres hilos. El lector
+lee el puerto serie, calcula las 52 amplitudes de cada trama y las guarda
+en una memoria de los últimos 40 segundos. El procesador decide el estado
+10 veces por segundo y calcula respiración y pulso una vez por segundo. La
+interfaz solo dibuja, dos veces por segundo. Así, aunque la pantalla vaya
+lenta, ninguna decisión se pierde."
+
+FONDO:
+- Hilo: una tarea que el programa ejecuta en paralelo con las demás.
+- Búfer circular: memoria de tamaño fijo; al llenarse, lo nuevo sustituye
+  a lo más antiguo.
+- Por qué se hizo así (fase 6): en la primera versión la detección se
+  calculaba al dibujar. La interfaz en el navegador (WebAgg) se refrescaba
+  de forma irregular y se perdían los movimientos cortos.
+
+
+======================================================================
+DIAPOSITIVA 11 · Cadena de procesado
+======================================================================
+DECIR:
+"Este es el camino completo de los datos. Cada línea CSI se convierte en
+52 amplitudes. Como las tramas no llegan exactamente cada 10 ms, se
+reconstruye la señal a 50 muestras por segundo exactas. Luego se separa en
+dos caminos. El rápido, cada 0,1 s, mide cuánto se agita la señal y decide
+el estado. El lento, cada segundo, combina las subportadoras y busca el
+ritmo de la respiración y del pulso. Se pasa de unos 5200 números por
+segundo a una palabra y un número."
+
+FONDO:
+- 5200 = 52 subportadoras × 100 tramas/s.
+- Remuestreo: interpolación lineal (unir los puntos con rectas y leer el
+  valor en instantes exactos). Los filtros y la FFT necesitan muestras
+  equiespaciadas. A 50 Hz se pueden ver ritmos de hasta 25 Hz (la mitad,
+  límite de Nyquist), de sobra para respiración (< 0,5 Hz) y pulso (< 2 Hz).
+- Camino rápido: mediana de 3 → paso alto 2 Hz → M → z-score → estado
+  (diapositiva 12).
+- Camino lento: Hampel → paso banda → PCA → Hann + FFT → rpm y lpm
+  (diapositivas 13 a 15).
+- Filtro paso alto: deja pasar solo lo rápido. Paso banda: deja pasar solo
+  una franja de frecuencias. Se usan filtros Butterworth, que no deforman
+  la señal dentro de la franja.
+
+
+======================================================================
+DIAPOSITIVA 12 · Detección: comparar con la sala vacía
+======================================================================
+DECIR:
+"Para saber si hay alguien no necesito saber a qué ritmo respira; me basta
+con saber si la señal se agita más que con la sala vacía. Primero calculo
+M, cuánto tiembla rápidamente la señal, promediando las 52 subportadoras.
+Durante los primeros 10 segundos, con la sala vacía, aprendo el nivel
+normal de M y cuánto oscila. Después convierto cada valor en un z-score:
+cuántas veces se sale de lo normal. Si se sale más de 15 veces, hay
+movimiento; si se sale más de 4, o si hay energía de respiración, hay una
+persona quieta; si no, la sala está vacía."
+
+FONDO:
+- Fórmula 1: M = (1/52)·Σ_k σ(h_k)/μ(ã_k)
+    ã_k: la subportadora k tras una mediana de 3 muestras, que quita los
+         errores de una sola trama.
+    h_k: la misma señal tras un paso alto de 2 Hz, que quita la
+         respiración y las derivas lentas. Solo queda lo rápido.
+    σ(h_k): cuánto se agita lo rápido en el último segundo.
+    μ(ã_k): la amplitud media. Se divide por ella para que una
+         subportadora fuerte no pese más que una débil (coeficiente de
+         variación).
+    (1/52)·Σ: promedio de las 52, todas con el mismo peso. Aquí no hace
+         falta la PCA: al moverse alguien, todas se agitan a la vez.
+- Fórmula 2 (calibración): μ_0 = mediana de los M; σ_0 = 1,4826·MAD +
+  0,05·μ_0.
+    Mediana y MAD no se alteran por un valor raro (por ejemplo, si alguien
+    pasa durante la calibración).
+    1,4826 hace que la MAD valga lo mismo que la desviación típica cuando
+    los datos siguen una campana de Gauss.
+    0,05·μ_0 evita que σ_0 sea casi cero en una sala muy estable; si no,
+    cualquier ruido parecería enorme.
+- Fórmula 3: z = (M − μ_0)/σ_0. Un solo número para las 52 subportadoras.
+- z_resp se calcula igual con B, el índice respiratorio: la misma fórmula
+  que M, pero con 12 s de señal y un paso banda de 0,1–0,6 Hz (la zona de
+  la respiración). B sube si alguien respira aunque esté quieto.
+- Estados y tiempos de mantenimiento:
+    MOVIMIENTO      z_mov > 15, se mantiene 2 s tras el último disparo.
+    PERSONA QUIETA  z_mov > 4 o z_resp > 4, se mantiene 5 s.
+    VACÍO           ninguna de las anteriores.
+  El mantenimiento evita que el estado salte en las pausas naturales.
+- Ejemplo: μ_0 = 0,030 y σ_0 = 0,002.
+    M = 0,031 → z = 0,5 → VACÍO
+    M = 0,040 → z = 5   → PERSONA QUIETA
+    M = 0,090 → z = 30  → MOVIMIENTO
+
+SI PREGUNTAN:
+- ¿Por qué 4 y 15? Son empíricos y se pueden cambiar al ejecutar el visor
+  (--k-presence y --k-motion).
+
+
+======================================================================
+DIAPOSITIVA 13 · Respiración y pulso
+======================================================================
+DECIR:
+"Para la respiración sí hay que encontrar un ritmo, y en dos pasos.
+Primero junto las 52 subportadoras en una sola curva con PCA. La PCA da
+más peso a las que mejor ven la respiración y voltea las que van al revés,
+como un director de coro que pone a todos a cantar a la vez. Después, con
+la FFT, busco qué ritmo tiene más energía en esa curva y lo multiplico por
+60 para pasarlo a respiraciones por minuto."
+
+FONDO — Bloque 1, PCA:
+- X: 30 s de señal filtrada = 1500 filas (instantes) × 52 columnas
+  (subportadoras), cada columna centrada en cero.
+- Queremos una combinación y = w_1·x_1 + ... + w_52·x_52 = X·w que varíe
+  lo máximo posible, con la condición de que los pesos tengan tamaño 1.
+- La variación de y es Σ y² = wᵀ·(XᵀX)·w = wᵀ·C·w. Esa matriz C = XᵀX
+  aparece al desarrollar el cuadrado, como (a+b)² = a² + 2ab + b².
+  Cada casilla C_ij = Σ x_i·x_j: dice cuánto varían juntas las
+  subportadoras i y j (positivo si suben a la vez, negativo si van al
+  revés).
+- La solución es C·w = λ_max·w: w es el autovector de C con mayor
+  autovalor, y λ_max es la variación que se consigue. Se calcula con la
+  función eigh de NumPy sobre la matriz de 52 × 52.
+- y = X·w es la curva resultante de 1500 puntos.
+- Los pesos pueden ser negativos: así se voltean las subportadoras en
+  contrafase para que sumen en lugar de restar. La PCA no vuelve todo
+  positivo; hace que todas se muevan en el mismo sentido.
+- La respiración está en todas las subportadoras a la vez y el ruido no,
+  así que la respiración se refuerza y el ruido se cancela en parte.
+- Ejemplo pequeño: dos subportadoras, x1 = (1, 0, −1) y x2 = (2, 0, −2).
+  C = [[2, 4], [4, 8]], w = (1, 2)/√5: la más fuerte pesa el doble.
+  Si x2 fuera (−2, 0, 2), saldría w = (1, −2)/√5: el peso negativo la
+  voltea.
+- Se recalcula cada segundo con los últimos 30 s.
+
+FONDO — Bloque 2, encontrar el ritmo:
+- P(f) = |FFT{y·w_Hann}|²: energía de la curva en cada frecuencia f.
+  (Aquí w_Hann es la ventana de Hann, no los pesos de la PCA.)
+- Ventana de Hann: multiplica los 30 s por una campana que vale 0 en los
+  bordes. Sin ella, el corte brusco al principio y al final hace que la
+  FFT "invente" frecuencias (fuga espectral) y la energía de la
+  respiración se reparta por todo el espectro.
+- f* = arg max P(f): la frecuencia donde está el pico más alto.
+- rpm = 60·f*: de ciclos por segundo a ciclos por minuto.
+- Calidad q: qué parte de la energía de la banda está en el pico. Si q es
+  baja (no hay un ritmo claro), la medida se descarta.
+- Mediana de 7: el valor mostrado es la mediana de las 7 últimas medidas,
+  para que no salte.
+- Para el pulso, antes se suprime la respiración (diapositiva 15).
+
+SI PREGUNTAN:
+- ¿Por qué no promediar las 52? Las que van en contrafase se cancelarían.
+- ¿Hann y Hampel son lo mismo? No. Hampel recorta valores absurdos al
+  principio; Hann suaviza los bordes justo antes de la FFT.
+
+
+======================================================================
+DIAPOSITIVA 14 · Del ritmo a un número: la respiración
+======================================================================
+DECIR:
+"Aquí va un ejemplo. A la izquierda está la curva combinada: sube y baja
+una vez cada 4 segundos, siete veces y media en 30 segundos. Contar ondas a
+ojo no sirve con una señal real llena de ruido, así que usamos la FFT. La
+FFT pregunta, para cada velocidad posible, cuánta energía tiene la señal a
+esa velocidad. Eso es la gráfica de la derecha. El pico está en 0,25
+hercios, un cuarto de respiración por segundo. Por 60 da 15 respiraciones
+por minuto."
+
+FONDO:
+- Hz = ciclos por segundo. 0,25 Hz = un ciclo cada 4 s.
+- La FFT no da el pico directamente: da la energía en cada frecuencia. El
+  código busca después el máximo dentro de la banda de la respiración
+  (0,1–0,5 Hz, es decir, 6–30 rpm).
+- Resolución: con 30 s de señal, la FFT distingue ritmos separados por
+  1/30 Hz ≈ 0,033 Hz ≈ 2 rpm. Se rellena con ceros hasta 8192 puntos para
+  localizar mejor la cima del pico, pero eso no mejora la resolución.
+- Es un ejemplo simulado procesado con el código real del visor.
+
+
+======================================================================
+DIAPOSITIVA 15 · El pulso: primero se suprime la respiración
+======================================================================
+DECIR:
+"El pulso se busca igual, pero en la franja de 48 a 120 latidos por
+minuto, y hay una trampa. La gráfica de arriba muestra que la respiración
+no deja un solo pico: deja picos en su ritmo y en el doble, el triple, el
+cuádruple... Con 15 respiraciones por minuto, los picos de 60, 75, 90, 105
+y 120 caen justo donde buscamos el pulso, y el latido real es mucho más
+débil. Por eso, antes de buscar el pulso suprimo todo lo que genera la
+respiración: primero mido la respiración; luego un filtro quita su ritmo
+principal; luego borro una franja estrecha alrededor de cada múltiplo; y
+el pico más alto que queda es el pulso. En este ejemplo, sin borrar los
+múltiplos el programa diría 60, y con la supresión dice 66, que es el
+valor correcto."
+
+FONDO:
+- Los múltiplos se llaman armónicos. Hay dos causas: el coseno de la
+  fórmula de la diapositiva 6 deforma la señal, y la respiración real no es
+  una onda perfecta.
+- Para 15 rpm (f_b = 0,25 Hz):
+    1×  0,25 Hz =  15     5×  1,25 Hz =  75
+    2×  0,50 Hz =  30     6×  1,50 Hz =  90
+    3×  0,75 Hz =  45     7×  1,75 Hz = 105
+    4×  1,00 Hz =  60     8×  2,00 Hz = 120
+  Del 4× al 8× caen en la banda del pulso (0,8–2,0 Hz = 48–120 lpm).
+- Los cuatro pasos:
+    1. Se mide f_b (diapositiva 14).
+    2. El filtro paso banda de 0,8–2 Hz quita f_b, 2× y 3×.
+    3. Se ignoran las frecuencias a menos de 0,06 Hz (±3,6 lpm) de cada
+       múltiplo k·f_b, con k = 2 a 8 (franjas grises).
+    4. El pico más alto de lo que queda es el pulso. Solo se acepta si su
+       calidad q > 0,12 y no hay movimiento.
+- Coste: con 15 rpm se borra el 46 % de la banda del pulso. Si el pulso
+  real cae en una franja, también se borra (diapositiva 19).
+- La figura es una ilustración con el modelo físico (respiración de 15 rpm
+  con inspiración más corta que la espiración, latido de 66 lpm), no una
+  medición.
+- dB en el eje vertical: escala logarítmica, para ver a la vez picos muy
+  grandes y muy pequeños.
+
+
+======================================================================
+DIAPOSITIVA 16 · Qué subportadoras aportan más
+======================================================================
+DECIR:
+"Se usan las 52 subportadoras, de la −26 a la +26 sin la central. Para el
+movimiento se promedian todas por igual; para la respiración y el pulso la
+PCA reparte los pesos. Para ver cuáles aportan más usé una captura real:
+comparé cuánto varía cada subportadora con una persona y con la sala vacía.
+Las exteriores, de la 14 a la 26 en valor absoluto, variaron 2,8 veces más
+con la respiración y 2 veces más con el movimiento; las centrales, solo 1,8
+y 1,6. Esto depende de dónde estén las placas; por eso la PCA calcula los
+pesos sola."
+
+FONDO:
+- La gráfica tiene tres partes, con la subportadora k en el eje horizontal:
+    arriba: amplitud media de cada una (lo fuerte que llega).
+    centro: variación en la banda de la respiración con persona quieta,
+            dividida por la de la sala vacía. 1 = igual que vacía.
+    abajo:  lo mismo para el movimiento (por encima de 2 Hz).
+- Las que más responden no son las más fuertes: k = +26 es la más débil y
+  la que más respondió a la respiración (3,9 veces). No basta con elegir
+  las de más amplitud.
+- Por qué cambia de una a otra: θ_k0 (diapositiva 6) depende de la
+  frecuencia de cada subportadora y de la longitud de los caminos. Como las
+  52 están muy juntas (16,25 MHz en total), las vecinas se parecen y la
+  sensibilidad cambia por zonas.
+- Para el pulso no hay medición de referencia; el modelo indica que
+  deberían servir las mismas que para la respiración, porque ambos son
+  movimientos del pecho.
+- La captura se grabó con 28 tramas/s (antes de corregir la configuración
+  del puerto serie). Es un solo montaje.
+
+
+======================================================================
+DIAPOSITIVA 17 · Interfaz en tiempo real
+======================================================================
+DECIR:
+"Así se ve el programa funcionando. Arriba, la textura 2D: las 52
+subportadoras en los últimos 15 segundos, con el color indicando la
+amplitud. Debajo, una franja de colores con el estado de los últimos 60
+segundos, el índice de movimiento con sus umbrales y, al final, las
+curvas de respiración y pulso de los últimos 30 segundos."
+
+FONDO:
+- En la textura 2D la respiración se ve como franjas verticales
+  regulares, y el movimiento como una zona desordenada.
+- Los umbrales dibujados son μ_0 + 4·σ_0 (presencia) y μ_0 + 15·σ_0
+  (movimiento).
+- La captura de la diapositiva es de la simulación.
+
+
+======================================================================
+DIAPOSITIVA 18 · Validación
+======================================================================
+DECIR:
+"Estos son los cuatro resultados principales. En 300 casos simulados, el
+error medio de la respiración fue de 0,09 respiraciones por minuto. El
+pulso salió dentro de más o menos 3 latidos por minuto en el 92 % de los
+casos, y en el 100 % cuando no coincidía con un eco de la respiración. El
+movimiento más corto que probé, 0,6 segundos, se detectó aunque la
+pantalla se refrescaba solo 0,6 veces por segundo. Y con el hardware real
+llegan al PC 76 tramas por segundo, mientras el emisor envía 99,9."
+
+FONDO:
+- Los tres primeros resultados son de simulación; el cuarto es real.
+- 99,9 tramas/s enviadas se calcularon con el número de secuencia de cada
+  trama Wi-Fi, que el TX incrementa en cada envío.
+- El 24 % que no llega se pierde casi seguro por radio (interferencias con
+  otras redes del canal 11). En el puerto serie solo se perdió el 0,8 %.
+- Con 76 tramas/s el procesado funciona bien, porque trabaja a 50 Hz.
+- Con el hardware el sistema detecta presencia y movimiento. La respiración
+  y el pulso aún no se han comparado con una referencia real.
+
+
+======================================================================
+DIAPOSITIVA 19 · Validación con 300 casos (Monte Carlo)
+======================================================================
+DECIR:
+"Un solo caso puede salir bien por suerte, así que repetí la prueba 300
+veces con valores al azar. Eso se llama método de Monte Carlo. En cada
+caso elegí al azar una respiración entre 12 y 20 por minuto, un pulso entre
+60 y 96, y el ruido de cada subportadora, y lo procesé con las mismas
+funciones del visor. La respiración nunca tuvo un error mayor de 0,18. El
+pulso acertó el 92 % de las veces, y todos los fallos ocurrieron cuando el
+pulso caía junto a un eco de la respiración: al suprimir el eco, se borró
+también el pulso."
+
+FONDO:
+- "Monte Carlo" viene del casino de Mónaco: el método usa el azar para
+  probar algo muchas veces.
+- "Dentro de ±3 lpm" significa que el error fue de 3 latidos por minuto o
+  menos.
+- "Cerca de un eco": a menos de 0,06 Hz de un múltiplo de la respiración.
+  Pasó en el 45 % de los casos, y aun así acertó el 83 %.
+- Es un límite optimista por dos motivos: en la simulación el latido es 10
+  veces menor que la respiración (el modelo físico dice 24), y la
+  respiración simulada es una onda perfecta, sin ecos.
+
+
+======================================================================
+DIAPOSITIVA 20 · Qué significan los resultados
+======================================================================
+DECIR:
+"Saco tres conclusiones. La primera, en verde: el procesado es correcto;
+con 300 casos la respiración casi no tiene error. Pero solo prueba el
+procesado, porque una simulación no reproduce todo lo que pasa en una sala
+real. La segunda: la detección no depende de la pantalla; no se pierde ni
+un movimiento de medio segundo, y con las placas reales la presencia y el
+movimiento se detectan como predice el modelo. La tercera, en naranja: el
+pulso es el punto débil; su señal es unas 24 veces más débil y la CSI
+tiene solo 8 bits, así que en el hardware probablemente quede por debajo
+del ruido."
+
+FONDO:
+- Verde = conclusión positiva. Naranja = advertencia.
+- "Bajo el ruido": cuando la señal es más pequeña que las fluctuaciones
+  aleatorias, el pico del latido no se distingue en el espectro.
+- 8 bits: si el cambio que produce el latido es menor que un paso del
+  valor entero, el chip no lo registra.
+
+
+======================================================================
+DIAPOSITIVA 21 · Dificultades y cómo se superaron
+======================================================================
+DECIR:
+"Estas son las principales dificultades. Al principio la CSI no servía
+porque ESP-NOW transmitía en 802.11b; lo resolví forzando 802.11n MCS0.
+El receptor oía todo el Wi-Fi cercano; le di al emisor una dirección fija
+y el receptor filtra por ella. El procesador del receptor se saturaba al
+convertir los números a texto; escribí una conversión propia. Se perdían
+movimientos cortos porque la detección dependía de la pantalla; la pasé a
+un hilo propio. El filtro de valores raros borraba el propio movimiento;
+lo cambié por una mediana de 3. Y el cálculo tardaba 150 ms; lo bajé a 4."
+
+FONDO:
+- Filtro por MAC: el RX escucha en modo promiscuo (todas las tramas del
+  canal, aunque no vayan para él) y descarta las que no tienen la MAC del
+  TX.
+- printf es la función de C para escribir texto. Llamarla 128 veces por
+  trama, 100 tramas por segundo, era demasiado para el chip.
+- Hampel recorta lo que se sale mucho de lo normal, y un movimiento es
+  justamente eso. Por eso solo se usa para los signos vitales.
+- BLAS repartía cálculos pequeños (matrices de 52 × 52) entre 8 hilos y
+  coordinarlos costaba más que calcular. Con 1 hilo, y calculando la PCA
+  con eigh sobre XᵀX (52 × 52) en lugar de sobre la tabla completa
+  (1500 × 52), bajó a 4 ms. El ciclo completo tarda unos 20 ms de los
+  100 ms disponibles.
+
+
+======================================================================
+DIAPOSITIVA 22 · Limitaciones
+======================================================================
+DECIR:
+"El sistema tiene límites claros. Con un solo emisor y un solo receptor
+sé que algo cambia, pero no dónde. El pulso es experimental. Con varias
+personas, sus respiraciones se mezclan. Si muevo una placa o un mueble hay
+que recalibrar. La ventana de 30 segundos hace que la respiración tarde
+entre 15 y 30 segundos en actualizarse. Y si la respiración es muy débil
+frente al ruido, la PCA puede quedarse con el ruido."
+
+FONDO:
+- Localizar exigiría tres o más enlaces TX–RX, como en una triangulación.
+- Recalibrar: la calibración aprende la sala vacía; si la sala cambia, la
+  referencia deja de valer.
+- PCA con ruido alto: la PCA busca la dirección que más varía; si el ruido
+  varía más que la respiración, elige el ruido.
+
+
+======================================================================
+DIAPOSITIVA 23 · Respuesta a los objetivos
+======================================================================
+DECIR:
+"Vuelvo a los objetivos. OE1, cumplido: el emisor envía 99,9 tramas por
+segundo y al PC llegan 76. OE2, cumplido: la textura 2D funciona. OE3,
+cumplido: el estado se decide cada 0,1 s y detecta presencia y movimiento
+también con las placas reales. OE4, parcial: en simulación la respiración
+tiene 0,09 de error y el pulso acierta el 92 %, pero falta validarlo con
+una persona real. Respondiendo a la pregunta inicial: sí para presencia y
+movimiento; la respiración falta confirmarla en el hardware, y el pulso es
+experimental. Como trabajo futuro propongo validar con un pulsioxímetro,
+usar la fase, reducir la latencia y añadir receptores para localizar."
+
+FONDO:
+- Pulsioxímetro: el aparato que se pone en el dedo y mide el pulso. Sirve
+  como referencia para comparar.
+- Usar la fase: exige corregir los desfases de reloj (ref. [5]).
+
+
+======================================================================
+DIAPOSITIVA 24 · Gracias / ¿Preguntas?
+======================================================================
+DECIR:
+"Muchas gracias por su atención. El código, el informe y esta presentación
+están en el repositorio de GitHub que aparece en pantalla. ¿Tienen alguna
+pregunta?"
+
+
+======================================================================
+DIAPOSITIVA 25 · Referencias
+======================================================================
+DECIR (solo si hace falta):
+"Estas son las referencias: la documentación de Espressif, los trabajos de
+investigación citados en los antecedentes, las normas IEEE 802.11 y
+802.11bf, y las bibliotecas NumPy y SciPy."
+
+
+======================================================================
+RESUMEN DE UNA LÍNEA POR DIAPOSITIVA (por si te quedas en blanco)
+======================================================================
+ 1  Dos ESP32-S3 y Python para detectar personas con Wi-Fi.
+ 2  Una persona cambia la señal; es actual, barato y privado.
+ 3  Reto: una antena, 8 bits, relojes sin sincronizar, latido débil.
+ 4  Objetivos: TX/RX, textura 2D, estados, respiración y pulso.
+ 5  La CSI: el chip compara lo recibido con lo esperado; uso la amplitud.
+ 6  El rebote en el pecho se suma o se resta según cuánto se mueve.
+ 7  Otros ya lo hicieron con equipos más caros; yo con un ESP32-S3.
+ 8  Materiales y las 7 fases del trabajo.
+ 9  TX a 100 tramas/s, RX al PC, persona en medio, modo 802.11n.
+10  Tres hilos: leer, decidir y dibujar por separado.
+11  De 5200 números por segundo a una palabra y un número.
+12  Presencia y movimiento: cuánto se agita frente a la sala vacía.
+13  Respiración: PCA junta las 52, la FFT encuentra el ritmo.
+14  El pico de 0,25 Hz × 60 = 15 respiraciones por minuto.
+15  Para el pulso se borran antes los ecos de la respiración.
+16  Las subportadoras exteriores respondieron más; la PCA lo ajusta sola.
+17  Así se ve la interfaz.
+18  Resultados: 0,09 rpm, 92 %, 0,6 s, 76 tramas/s.
+19  Monte Carlo: 300 casos al azar; el pulso falla junto a los ecos.
+20  El procesado funciona, la detección es fiable, el pulso es débil.
+21  Dificultades y cómo se resolvieron.
+22  Límites: sin localización, una persona, recalibrar, latencia.
+23  Sí a presencia y movimiento; respiración por confirmar; pulso
+    experimental.
+24  Gracias y preguntas.
+25  Referencias.
