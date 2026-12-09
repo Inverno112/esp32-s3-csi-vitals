@@ -44,6 +44,15 @@ EQ_DIR = os.path.join(AQUI, "_ecuaciones")
 SALIDA = os.path.join(AQUI, "informe_csi_esp32.pdf")
 os.makedirs(EQ_DIR, exist_ok=True)
 
+# Métricas compartidas con la presentación y el póster
+import json  # noqa: E402
+MC = json.load(open(os.path.join(RAIZ, "docs", "poster", "_fig", "metricas.json")))["mc"]
+SUB = json.load(open(os.path.join(FIG, "subportadoras.json")))
+
+
+def dec(v, d=1):
+    return f"{v:.{d}f}".replace(".", ",")
+
 # ---------------------------------------------------------------- fuentes
 TTF = os.path.join(matplotlib.get_data_path(), "fonts", "ttf")
 pdfmetrics.registerFont(TTFont("DV", os.path.join(TTF, "DejaVuSans.ttf")))
@@ -254,8 +263,15 @@ EQ(r"Y_k = H_k\,X_k + N_k \quad\Rightarrow\quad \hat{H}_k = Y_k / X_k")
 P("La CSI es el vector Ĥ<sub>k</sub>: describe cómo el camino entre TX y RX ha atenuado y "
   "desfasado cada subportadora, independientemente de los datos enviados. El ESP32 entrega "
   "por trama 64 pares de enteros de 8 bits (parte imaginaria, parte real) en el orden de "
-  "subportadoras 0…31, −32…−1 [1]. De esas 64 posiciones solo 52 llevan señal "
-  "(k = ±1…±26); la central (DC) y las de guarda se descartan. Para cada subportadora se "
+  "subportadoras 0…31, −32…−1 [1]. De esas 64 posiciones solo 52 llevan señal:")
+TABLA([["Subportadoras k", "Posición en el búfer del ESP32", "Uso"],
+       ["+1 … +26", "1 … 26", "se usan (26)"],
+       ["−26 … −1", "38 … 63", "se usan (26)"],
+       ["0 (DC, centro del canal)", "0", "descartada: no lleva señal"],
+       ["+27 … +31 y −32 … −27 (guardas)", "27 … 37", "descartadas: no llevan señal"]],
+      [5.2, 5.4, 5.2], "Subportadoras del L-LTF en 20 MHz. En el código: "
+      "VALID_SC = np.r_[1:27, 38:64].")
+P("Las 52 útiles cubren 52 × 312,5 kHz ≈ 16,25 MHz alrededor de 2462 MHz. Para cada una se "
   "calcula la amplitud:")
 EQ(r"A_k = |\hat{H}_k| = \sqrt{R_k^2 + I_k^2}")
 P("Solo se usa la amplitud. La fase medida incluye desfases que cambian en cada trama "
@@ -276,11 +292,19 @@ P("<b>a) Cada subportadora responde distinto.</b> El ángulo inicial θ<sub>k0</
   "diferente en cada subportadora, así que unas ven la respiración con más fuerza que otras "
   "y algunas en contrafase. Por eso se combinan las 52 con PCA (sección 5.10) en lugar de "
   "usar una sola o su media.")
-P("<b>b) Aparecen armónicos.</b> Si la respiración es x(t) = D·sin(2πf<sub>b</sub>t), el "
-  "coseno de una señal senoidal no es senoidal: la amplitud contiene componentes en "
-  "f<sub>b</sub>, 2f<sub>b</sub>, 3f<sub>b</sub>… Con 15 rpm (0,25 Hz), el quinto armónico "
-  "cae en 1,25 Hz = 75 lpm, dentro de la banda del pulso. Por eso se excluyen al buscar el "
-  "pulso (sección 5.11).")
+P("<b>b) La respiración produce varios picos, no uno.</b> En el espectro de A<sub>k</sub>(t) "
+  "la respiración aparece en su frecuencia f<sub>b</sub> (la fundamental) y también en sus "
+  "múltiplos 2f<sub>b</sub>, 3f<sub>b</sub>, 4f<sub>b</sub>… (armónicos). Hay dos causas: "
+  "(1) el coseno de la ecuación (4) es no lineal, así que aunque x(t) fuera senoidal la "
+  "amplitud no lo es; (2) la respiración real no es senoidal: la inspiración suele ser más "
+  "corta que la espiración. Con 15 rpm (0,25 Hz) los múltiplos caen en:")
+TABLA([["Múltiplo", "1×", "2×", "3×", "4×", "5×", "6×", "7×", "8×"],
+       ["Hz", "0,25", "0,50", "0,75", "1,00", "1,25", "1,50", "1,75", "2,00"],
+       ["por minuto", "15", "30", "45", "60", "75", "90", "105", "120"]],
+      [2.6] + [1.65] * 8, "Picos que genera una respiración de 15 rpm: del 4× al 8× caen dentro de la banda del pulso (0,8–2,0 Hz = 48–120 lpm).")
+P("Del 4× en adelante, los picos de la respiración están dentro de la banda donde se busca "
+  "el pulso y se confundirían con un latido de 60, 75, 90… lpm. Por eso, para medir el "
+  "pulso se suprime todo lo que genera la respiración (sección 5.12).")
 P("<b>c) El latido es muy débil.</b> La variación del ángulo es β = 4πD/λ. Para β pequeño, "
   "la componente fundamental es proporcional a β, es decir, al desplazamiento D:")
 TABLA([["Fenómeno", "D", "β = 4πD/λ (rad)"],
@@ -480,15 +504,51 @@ P("<b>Calidad.</b> Se mide qué parte de la energía de la banda está en el pic
 EQ(r"q = \dfrac{\sum_{|i - i^*| \leq 2} P(f_i)}{\sum_{f_i \in \mathrm{banda}} P(f_i)}")
 P("Un tono puro da q = 0,56. Se aceptan medidas con q > 0,25 (respiración) y q > 0,12 "
   "(pulso), y solo si no hay movimiento.")
-P("<b>Armónicos.</b> Para el pulso se excluyen las frecuencias que cumplen "
-  "|f − k·f<sub>b</sub>| < 0,06 Hz para k = 2…8, donde f<sub>b</sub> es la respiración "
-  "estimada. Con 15 rpm esto elimina el 46 % de la banda del pulso.")
 P("<b>Valor mostrado.</b> Es la mediana de las últimas 7 medidas aceptadas, una por "
   "segundo.")
 
+H2("5.12 Supresión de la respiración para medir el pulso")
+P("<b>Para evaluar el pulso se suprime expresamente todo lo que genera la respiración.</b> "
+  "Se hace en tres pasos, en cada ciclo de 1 s:")
+P("1. <b>Se mide primero la respiración</b> f<sub>b</sub> en su banda (0,1–0,5 Hz), con el "
+  "método de la sección 5.11.<br/>"
+  "2. <b>Se quita la fundamental:</b> el filtro paso banda del pulso (0,8–2,0 Hz) elimina "
+  "f<sub>b</sub>, sus primeros múltiplos (2× y 3×, por debajo de 0,8 Hz) y las derivas "
+  "lentas.<br/>"
+  "3. <b>Se borran los múltiplos que quedan dentro de la banda:</b> al buscar el máximo de "
+  "P(f) se ignoran las frecuencias que cumplen |f − k·f<sub>b</sub>| < 0,06 Hz "
+  "(±3,6 lpm) para k = 2…8. Con 15 rpm esto deja fuera el 46 % de la banda del pulso.", "left")
+P("El pulso es el pico más alto de lo que queda, y solo se acepta si su calidad es "
+  "q > 0,12 y no hay movimiento. La Figura 2 muestra el efecto con el modelo físico de la "
+  "sección 4.2: sin el paso 3, el pico más alto de la banda sería el eco 4× de la "
+  "respiración (60 lpm) y no el latido (66 lpm).")
+FIGURA("fig5_armonicos.png", 12.5, "Arriba: espectro de la amplitud de una subportadora con "
+       "respiración de 15 rpm (inspiración 40 % del ciclo, D = 5 mm) y latido de 66 lpm "
+       "(0,1 mm), según el modelo de la sección 4.2. Abajo: el mismo espectro tras el paso "
+       "banda y el borrado de los múltiplos (gris). Ilustración con el modelo, no medida.")
+P("El coste de esta supresión es que, si el pulso real cae a menos de 0,06 Hz de un "
+  "múltiplo, también se borra y el visor elige otro pico. La sección 6.2 mide cuánto "
+  "ocurre.")
+
+H2("5.13 Qué subportadoras se usan en cada cálculo")
+TABLA([["Cálculo", "Subportadoras", "Cómo se combinan"],
+       ["Movimiento (M)", "las 52 (k = ±1…±26)", "promedio con el mismo peso del "
+        "coeficiente de variación de cada una (ecuación de M)"],
+       ["Respiración", "las 52", "PCA en la banda 0,1–0,5 Hz: cada subportadora recibe un "
+        "peso w<sub>k</sub> según cuánto ve la respiración"],
+       ["Pulso", "las 52", "PCA en la banda 0,8–2,0 Hz, con sus propios pesos"]],
+      [3, 4, 8.8], "Uso de las subportadoras.")
+P("El código no elige subportadoras a mano. Cuáles aportan más depende de la geometría de "
+  "la sala: el término θ<sub>k0</sub> de la ecuación (4) cambia con la frecuencia de cada "
+  "subportadora y con la longitud de los caminos, así que cambia si se mueve una placa. "
+  "Por eso la PCA calcula los pesos en cada ventana. Como las 52 están muy juntas "
+  "(16,25 MHz en total), subportadoras vecinas se comportan parecido y la sensibilidad "
+  "cambia por zonas, no de una a otra. La sección 6.5 muestra qué zonas respondieron más "
+  "en la captura real.")
+
 # =================================================================== 7. RESULTADOS
 H1("6. Resultados")
-H2("6.1 Validación con señal sintética")
+H2("6.1 Detección de estados con señal sintética")
 P("Para comprobar el procesado con valores conocidos, el visor incluye un generador "
   "sintético (opción --simulate): 52 subportadoras con nivel base aleatorio, ruido "
   "gaussiano (σ = 0,15), respiración de 0,25 Hz (15 rpm) y latido de 1,2 Hz (72 lpm) con "
@@ -497,40 +557,86 @@ P("Para comprobar el procesado con valores conocidos, el visor incluye un genera
   "largo entre 60 y 67 s. La interfaz se forzó a 0,6 fotogramas por segundo para comprobar "
   "que la detección no depende de ella.")
 TABLA([["Magnitud", "Valor real", "Resultado"],
-       ["Respiración", "15 rpm", "15,0 rpm (q = 0,58)"],
-       ["Pulso", "72 lpm", "71,4 lpm"],
        ["Paso a PERSONA QUIETA", "30 s", "detectado al aparecer la respiración"],
        ["Movimiento corto (0,6 s)", "45,0–45,6 s", "MOVIMIENTO 45,0–48,5 s*"],
        ["Movimiento largo", "60–67 s", "MOVIMIENTO 60,0–69,8 s*"],
        ["Registros de estado", "10 por segundo", "741 en ~76 s (sin huecos)"],
        ["Tramas recibidas", "100 /s", "100,0 /s"]],
-      [4.6, 3.4, 7.8], "Resultados con señal sintética.")
+      [4.6, 3.4, 7.8], "Detección de estados con señal sintética.")
 P("* La duración incluye la ventana de 1 s del índice y los 2 s de persistencia.")
-FIGURA("fig4_espectro.png", 15, "Espectros de la señal respiratoria y cardiaca obtenidos "
-       "con el código del visor (simulación con 15 rpm y 72 lpm). En gris, los armónicos "
-       "excluidos.")
 
-H2("6.2 Prototipo: interfaz en tiempo real")
+H2("6.2 Respiración y pulso: prueba de Monte Carlo")
+P(f"Un solo caso puede salir bien por casualidad. Por eso se repitió la estimación "
+  f"{MC['n']} veces con valores al azar (método de Monte Carlo). En cada caso se generaron "
+  "30 s de las 52 subportadoras con el mismo modelo que el simulador del visor, con una "
+  "respiración al azar entre 12 y 20 rpm, un pulso al azar entre 60 y 96 lpm, ganancias "
+  "por subportadora y ruido al azar. Cada caso se procesó con las mismas funciones del "
+  "visor (hampel, band_signal y dominant_freq, con la supresión de la sección 5.12).")
+TABLA([["Métrica", "Resultado"],
+       ["Respiración: error medio (máximo)", f"{dec(MC['resp_err_medio'], 2)} rpm "
+        f"({dec(MC['resp_err_max'], 2)} rpm)"],
+       ["Respiración con error ≤ 1 rpm", f"{MC['resp_ok1']:.0f} % de los casos"],
+       ["Pulso con error ≤ 3 lpm", f"{MC['pulso_ok3']:.0f} % de los casos"],
+       ["· pulso lejos de un múltiplo de la respiración", f"{MC['pulso_ok3_lejos']:.0f} %"],
+       ["· pulso a menos de 0,06 Hz de un múltiplo", f"{MC['pulso_ok3_cerca']:.0f} % "
+        f"({MC['frac_cerca']:.0f} % de los casos estaban así)"]],
+      [9, 6.8], f"Resultados de la prueba de Monte Carlo ({MC['n']} casos).")
+P("Todos los fallos del pulso ocurren cuando cae cerca de un múltiplo de la respiración: "
+  "la supresión de la sección 5.12 borra también el pulso verdadero. En esta simulación "
+  "el latido es 10 veces menor que la respiración, más favorable que la relación de 24 "
+  "del modelo físico (sección 4.2c), y la respiración es senoidal, así que no genera "
+  "múltiplos; los resultados del pulso son por tanto un límite optimista.")
+FIGURA("fig4_espectro.png", 15, "Espectros de la señal respiratoria y cardiaca obtenidos "
+       "con el código del visor (un caso simulado con 15 rpm y 66 lpm). En gris, los "
+       "múltiplos de la respiración suprimidos al buscar el pulso.")
+
+H2("6.3 Prototipo: interfaz en tiempo real")
 FIGURA(os.path.join(RAIZ, "csi_rx", "tools", "preview_simulado.png"), 15.5,
        "Interfaz en tiempo real: textura 2D (arriba), franja de estados de 60 s, índice de "
        "movimiento con umbrales, panel de estado y señales de respiración y pulso.")
 
-H2("6.3 Rendimiento")
+H2("6.4 Rendimiento")
 P("Un ciclo completo de procesado tarda unos 20 ms, frente a los 100 ms disponibles entre "
   "dos decisiones. El cálculo de signos vitales tarda unos 4 ms (sección 7.2).")
 
-H2("6.4 Prueba con el hardware")
-P("Con las dos placas desplegadas y el RX conectado al PC, el sistema recibió las tramas "
-  "del TX y detectó la presencia y el movimiento de una persona entre las placas, que "
-  "también se apreciaban en la textura 2D. No se ha realizado todavía una medición "
-  "cuantitativa de la respiración y el pulso frente a una referencia (contando "
+H2("6.5 Prueba con el hardware")
+P("Con las dos placas desplegadas, una medición de 15 s dio: el TX envió 99,9 tramas/s "
+  "(según el número de secuencia 802.11), al PC llegaron 75,9 líneas/s y solo 9 de 1148 "
+  "se perdieron en el puerto serie. El 24 % restante se pierde antes, casi seguro por "
+  "radio (interferencias en el canal 11). El sistema detectó la presencia y el movimiento "
+  "de una persona entre las placas, que también se apreciaban en la textura 2D.")
+P(f"Para ver qué subportadoras responden más se analizó una captura real anterior "
+  f"(datos/captura1_*.csv, {dec(SUB['duracion_s'], 0)} s, {dec(SUB['tramas_s'])} tramas/s "
+  f"por una configuración serie previa). Se compararon {dec(SUB['quieta_s'], 0)} s con "
+  f"una persona quieta y {SUB['n_mov']} movimientos frente a {dec(SUB['vacio_s'], 0)} s "
+  "de sala vacía. Para cada subportadora se calculó cuántas veces aumenta su variación "
+  "relativa (σ/μ) en la banda de la respiración y por encima de 2 Hz (Figura 5).")
+FIGURA("fig6_subportadoras.png", 15, "Captura real. Arriba: amplitud media de cada "
+       "subportadora. Centro: variación en la banda respiratoria con persona quieta / sala "
+       "vacía. Abajo: variación por encima de 2 Hz con movimiento / sala vacía. La línea "
+       "discontinua (1) significa «igual que la sala vacía».")
+TABLA([["Zona", "Respiración (× sala vacía)", "Movimiento (× sala vacía)"],
+       ["Exteriores |k| = 14…26", f"{dec(SUB['resp_ext'])}", f"{dec(SUB['mov_ext'])}"],
+       ["Centrales |k| = 1…9", f"{dec(SUB['resp_cen'])}", f"{dec(SUB['mov_cen'])}"]],
+      [5.6, 5.1, 5.1], "Respuesta media por zona de subportadoras en la captura real.")
+P(f"En este montaje las subportadoras exteriores, sobre todo las de k positivo, fueron las "
+  f"más útiles para la respiración (hasta {dec(SUB['resp_max'])} veces en k = "
+  f"{SUB['resp_max_k']:+d}) y para el movimiento; las centrales (|k| ≤ 9) respondieron "
+  "menos. Las exteriores no son las de más amplitud (k = +26 es la más débil), así que no "
+  "basta con elegir las más fuertes. Este reparto es propio de esta posición de las placas. "
+  "Para el pulso no hay referencia real con la que comparar; el modelo indica que deberían "
+  "servir las mismas que para la respiración, porque ambos son desplazamientos del tórax. "
+  "Todavía no se ha medido la respiración ni el pulso frente a una referencia (contando "
   "respiraciones o con un pulsioxímetro).")
 
 # =================================================================== 8. ANÁLISIS
 H1("7. Análisis y discusión")
 H2("7.1 Interpretación de los resultados")
-P("Con señal sintética, la respiración se recuperó sin error (15,0 rpm) y el pulso con "
-  "0,6 lpm de error, menor que la resolución espectral de 2 rpm de la sección 5.11. Esto "
+P(f"En la prueba de Monte Carlo la respiración tuvo un error medio de "
+  f"{dec(MC['resp_err_medio'], 2)} rpm y nunca superó {dec(MC['resp_err_max'], 2)} rpm, "
+  f"muy por debajo de la resolución espectral de 2 rpm (sección 5.11). El pulso acertó "
+  f"(±3 lpm) en el {MC['pulso_ok3']:.0f} % de los casos; todos los fallos se deben a la "
+  "supresión de los múltiplos de la respiración (sección 5.12). Esto "
   "confirma que el procesado (remuestreo, filtros, PCA y FFT) funciona cuando la señal "
   "sigue el modelo de la sección 4.2. No demuestra que funcione igual con una persona "
   "real, porque la señal sintética no reproduce todos los efectos del entorno.")
@@ -539,9 +645,14 @@ P("El movimiento de 0,6 s se detectó aunque la pantalla se refrescaba solo 0,6 
   "independiente de la interfaz. En el hardware, la detección de presencia y movimiento "
   "concuerda con el modelo: el movimiento cambia mucho los caminos reflejados y produce "
   "variaciones grandes y fáciles de distinguir del nivel de la sala vacía.")
+P("En la captura real, las subportadoras exteriores respondieron más que las centrales "
+  "tanto a la respiración como al movimiento (sección 6.5). Como la PCA asigna los pesos "
+  "sola, el sistema aprovecha esas diferencias sin configurarlas a mano, y se adapta si "
+  "cambia el montaje.")
 P("El pulso es el resultado menos fiable. El modelo predice una señal unas 24 veces menor "
-  "que la respiratoria, y el ESP32 cuantiza la CSI con 8 bits, así que en el hardware es "
-  "probable que quede por debajo del ruido.")
+  "que la respiratoria, el ESP32 cuantiza la CSI con 8 bits, y una respiración real deja "
+  "múltiplos en la banda del pulso; en el hardware es probable que quede por debajo del "
+  "ruido.")
 
 H2("7.2 Dificultades encontradas y soluciones")
 TABLA([["Dificultad", "Causa", "Solución"],
@@ -559,8 +670,9 @@ TABLA([["Dificultad", "Causa", "Solución"],
         "de movimiento"],
        ["Procesado lento (150 ms)", "BLAS repartía matrices de 52 × 52 entre 8 hilos",
         "Limitar BLAS a 1 hilo y calcular la PCA con eigh de XᵀX: 4 ms"],
-       ["Armónicos de la respiración en la banda del pulso", "No linealidad del coseno "
-        "(sección 4.2b)", "Excluir k·f<sub>b</sub> (k = 2…8) al buscar el pulso"]],
+       ["Picos de la respiración en la banda del pulso", "No linealidad del coseno y "
+        "respiración no senoidal (sección 4.2b)", "Suprimir la respiración: paso banda y "
+        "borrado de k·f<sub>b</sub> (k = 2…8) al buscar el pulso (sección 5.12)"]],
       [4, 5.6, 6.2], "Dificultades y cómo se resolvieron.")
 
 H2("7.3 Limitaciones")
@@ -579,14 +691,15 @@ P("• <b>Sin localización.</b> Un único enlace TX–RX indica si algo altera 
 H1("8. Conclusiones y recomendaciones")
 H2("8.1 Respuesta a los objetivos")
 TABLA([["Objetivo", "Resultado", "Estado"],
-       ["OE1. TX y RX de CSI", "Firmware funcionando con las dos placas; 100 tramas/s y 52 "
-        "subportadoras verificadas en la cadena de procesado", "Cumplido"],
+       ["OE1. TX y RX de CSI", "TX: 99,9 tramas/s medidas; al PC llegan 75,9/s con 52 "
+        "subportadoras (24 % perdido por radio)", "Cumplido"],
        ["OE2. Textura 2D", "52 subportadoras × 15 s, refresco de 2 Hz", "Cumplido"],
        ["OE3. Clasificación de estados", "Decisión cada 0,1 s; movimiento de 0,6 s "
         "detectado en simulación; presencia y movimiento detectados con el hardware",
         "Cumplido"],
-       ["OE4. Respiración y pulso", "15,0 rpm (real 15) y 71,4 lpm (real 72) en "
-        "simulación; sin validar con una persona real", "Parcial"]],
+       ["OE4. Respiración y pulso", f"Monte Carlo ({MC['n']} casos): respiración con "
+        f"error medio de {dec(MC['resp_err_medio'], 2)} rpm; pulso ±3 lpm en el "
+        f"{MC['pulso_ok3']:.0f} %. Sin validar con una persona real", "Parcial"]],
       [4, 9, 2.8], "Cumplimiento de los objetivos específicos.")
 P("Respecto a la pregunta del planteamiento: con dos ESP32-S3 de una antena sí se pueden "
   "detectar en tiempo real la presencia y el movimiento de una persona usando solo la "

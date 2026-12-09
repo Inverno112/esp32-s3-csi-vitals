@@ -27,6 +27,11 @@ EQ_DIR = os.path.join(AQUI, "_ec")
 SALIDA = os.path.join(AQUI, "presentacion_csi_esp32.pdf")
 os.makedirs(EQ_DIR, exist_ok=True)
 
+# Métricas compartidas con el informe y el póster
+import json  # noqa: E402
+MC = json.load(open(os.path.join(RAIZ, "docs", "poster", "_fig", "metricas.json")))["mc"]
+SUB = json.load(open(os.path.join(FIG, "subportadoras.json")))
+
 DATOS = {
     "autor": "Adrian Alberto Diosa Benavides",
     "asignatura": "Teoría de la información y las comunicaciones",
@@ -282,8 +287,8 @@ def csi(c, n, total):
               "Cada trama empieza con una secuencia <b>conocida</b> (L-LTF).",
               "El chip compara lo que llegó con lo esperado: eso es la <b>CSI</b>, "
               "un número complejo por subportadora.",
-              "Se usan las <b>52</b> subportadoras con señal y solo su "
-              "<b>amplitud</b>."):
+              "Se usan las <b>52</b> con señal, k = −26…−1 y +1…+26 (se descartan "
+              "la central y las de guarda), y solo su <b>amplitud</b>."):
         y -= vinyeta(c, b, M, y, 460, 16.5)
     x0, w0 = 560, W - M - 560
     tarjeta(c, x0, 110, w0, 290)
@@ -310,8 +315,8 @@ def cuerpo(c, n, total):
     y = 272
     for b in ("<b>θ<sub>k0</sub> distinto en cada subportadora:</b> unas ven la "
               "respiración fuerte, otras débil o en contrafase.",
-              "<b>El coseno genera armónicos</b> en 2f, 3f… que caen en la banda "
-              "del pulso.",
+              "<b>La respiración deja picos en 1×, 2×, 3×… su ritmo:</b> del 4× en "
+              "adelante caen en la banda del pulso.",
               "<b>La señal es proporcional al desplazamiento.</b>"):
         y -= vinyeta(c, b, M, y, 500, 15.5, gap=12)
     x0 = 600
@@ -545,7 +550,7 @@ def vitales(c, n, total):
                ("2 · Encontrar el ritmo",
                 (r"P(f) = \left|\mathrm{FFT}\{y\cdot w_{\mathrm{Hann}}\}\right|^2",
                  r"f^{*} = \arg\max\,P(f)", r"\mathrm{rpm} = 60\,f^{*}"),
-                "Ventana de 30 s · calidad q · se excluyen los armónicos de la "
+                "Ventana de 30 s · calidad q · para el pulso se suprimen los picos de la "
                 "respiración · mediana de 7."))
     for i, (t, eqs, d) in enumerate(bloques):
         x = M + i * (cw + 36)
@@ -692,25 +697,59 @@ def espectro(c, n, total):
 
 @diapo
 def espectro_pulso(c, n, total):
-    marco(c, n, total, "Metodología · procesado", "El pulso: mismo método, con una trampa")
+    marco(c, n, total, "Metodología · procesado", "El pulso: primero se suprime la respiración")
     wi = 520
-    imagen(c, _FIG_ESP["pulso"], M - 10, 52, wi, 372)
+    imagen(c, os.path.join(FIG, "fig5_armonicos.png"), M - 10, 56, wi, 372)
     x0 = M + wi + 24
     w0 = W - M - x0
-    fb, fh = _FIG_ESP["fb"], _FIG_ESP["fh"]
-    pasos = ("La respiración no es una onda perfecta: deja <b>ecos</b> en 2×, 3×, 4×… "
-             "su ritmo (armónicos).",
-             f"Con {fb * 60:.0f} rpm, el eco 5× cae en <b>{5 * fb * 60:.0f} lpm</b>: "
-             "parece un pulso, pero no lo es.",
-             "Por eso se <b>tapan las zonas grises</b> y se busca el pico en el resto.",
-             f"Pico: {dec(fh, 2)} Hz × 60 = <b>{dec(fh * 60, 1)} lpm</b> "
-             "(valor simulado: 66).")
-    y = 410
-    for b in pasos:
-        y -= vinyeta(c, b, x0, y, w0, 14, gap=16)
-    texto(c, "Gris: ecos de la respiración, en lpm bajo cada múltiplo. Ejemplo "
-             "simulado con 15 rpm y 66 lpm, procesado con el código del visor.",
-          x0, 104, w0, 11, GRAY)
+    y = 418
+    y -= vinyeta(c, "La respiración deja <b>picos en 1×, 2×, 3×…</b> su ritmo. Con 15 rpm, "
+                    "los de <b>60, 75, 90, 105 y 120 lpm</b> caen en la banda del pulso.",
+                 x0, y, w0, 13.5, gap=14)
+    texto(c, "PARA EL PULSO SE SUPRIME LA RESPIRACIÓN", x0, y, w0, 10.5, GOLD, "DV-B")
+    y -= 24
+    for k, t in (("1", "Se mide la respiración f<sub>b</sub>."),
+                 ("2", "Paso banda 0,8–2 Hz: quita f<sub>b</sub>, 2× y 3×."),
+                 ("3", "Se borran ±0,06 Hz alrededor de cada múltiplo k·f<sub>b</sub> "
+                       "(gris)."),
+                 ("4", "El pico más alto que queda es el pulso.")):
+        c.setFillColor(NAVY)
+        c.circle(x0 + 10, y - 9, 10, stroke=0, fill=1)
+        c.setFillColor(white)
+        c.setFont("DV-B", 11)
+        c.drawCentredString(x0 + 10, y - 13, k)
+        y -= texto(c, t, x0 + 28, y, w0 - 28, 13.5, INK) + 10
+    y -= 4
+    texto(c, "Sin el paso 3 ganaría el eco 4× (60 lpm); con él sale el latido: "
+             "<b>66 lpm</b>.", x0, y, w0, 13.5, INK)
+    texto(c, "Ilustración con el modelo físico: respiración no senoidal de 15 rpm y "
+             "latido de 66 lpm.", x0, 82, w0, 11, GRAY)
+
+
+@diapo
+def subportadoras(c, n, total):
+    marco(c, n, total, "Metodología · procesado", "Qué subportadoras aportan más")
+    wi = 500
+    imagen(c, os.path.join(FIG, "fig6_subportadoras.png"), M - 10, 50, wi, 380)
+    x0 = M + wi + 20
+    w0 = W - M - x0
+    texto(c, "RANGO: 52 SUBPORTADORAS, k = ±1…±26", x0, 420, w0, 10.5, GOLD,
+          "DV-B")
+    filas = (("Movimiento", "Las 52 con el mismo peso (promedio).",
+              f"Exteriores ×{dec(SUB['mov_ext'], 1)} · centrales ×{dec(SUB['mov_cen'], 1)}"),
+             ("Respiración", "Las 52 con pesos de la PCA.",
+              f"Exteriores ×{dec(SUB['resp_ext'], 1)} · centrales ×{dec(SUB['resp_cen'], 1)}"),
+             ("Pulso", "Las 52 con pesos de la PCA en su banda.",
+              "Sin referencia real: el modelo indica las mismas que la respiración"))
+    y = 396
+    for t, d, r in filas:
+        tarjeta(c, x0, y - 92, w0, 86)
+        texto(c, t, x0 + 16, y - 10, w0 - 30, 14.5, NAVY, "DV-B")
+        texto(c, d, x0 + 16, y - 32, w0 - 30, 12, INK)
+        texto(c, r, x0 + 16, y - 54, w0 - 30, 12, GRAY)
+        y -= 98
+    texto(c, "Captura real: exteriores |k| = 14…26, centrales |k| ≤ 9. Depende de dónde "
+             "estén las placas; la PCA reparte los pesos sola.", x0, y - 2, w0, 11, GRAY)
 
 
 @diapo
@@ -732,10 +771,12 @@ def interfaz(c, n, total):
 @diapo
 def resultados(c, n, total):
     marco(c, n, total, "Resultados y demostración", "Validación")
-    nums = (("15,0", "rpm", "respiración", "real: 15 rpm"),
-            ("71,4", "lpm", "pulso", "real: 72 lpm"),
+    nums = ((dec(MC["resp_err_medio"], 2), "rpm", "error medio de la respiración",
+             f"{MC['n']} casos simulados (Monte Carlo)"),
+            (f"{MC['pulso_ok3']:.0f} %", "", "pulso dentro de ±3 lpm",
+             f"{MC['pulso_ok3_lejos']:.0f} % si no coincide con un eco"),
             ("0,6 s", "", "movimiento más corto detectado", "con la pantalla a 0,6 fps"),
-            ("20 ms", "", "por ciclo de procesado", "de 100 ms disponibles"))
+            ("76", "/s", "tramas que llegan al PC", "hardware real; el TX envía 99,9/s"))
     cw, gap = (W - 2 * M - 3 * 20) / 4, 20
     for i, (v, u, t, s) in enumerate(nums):
         x = M + i * (cw + gap)
@@ -749,19 +790,58 @@ def resultados(c, n, total):
             c.drawString(x + 30 + pdfmetrics.stringWidth(v, "DV-B", 40), 322, u)
         texto(c, t, x + 22, 296, cw - 44, 14, INK, "DV-B")
         texto(c, s, x + 22, 250, cw - 44, 12, GRAY)
-    texto(c, "<b>Señal sintética</b> generada con el modelo físico (respiración, latido, "
-             "ruido y ráfagas de movimiento).", M, 168, W - 2 * M, 14.5, INK)
+    texto(c, "<b>Simulación:</b> respiración, pulso y movimiento con valores conocidos, "
+             "procesados con el código del visor.", M, 168, W - 2 * M, 14.5, INK)
     texto(c, "<b>Hardware real:</b> el sistema detecta presencia y movimiento entre las "
              "placas. La medición de respiración y pulso frente a una referencia queda "
              "pendiente.", M, 132, W - 2 * M, 14.5, INK)
 
 
 @diapo
+def montecarlo(c, n, total):
+    marco(c, n, total, "Resultados y demostración", f"Validación con {MC['n']} casos")
+    cw = 360
+    tarjeta(c, M, 70, cw, 350, NAVY)
+    texto(c, "QUÉ ES MONTE CARLO", M + 24, 398, cw - 48, 10.5, GOLD, "DV-B")
+    texto(c, "Repetir la prueba muchas veces con valores al azar y contar cuántas sale "
+             "bien. Un solo caso puede acertar por suerte.", M + 24, 374, cw - 48, 14,
+          white)
+    y = 280
+    for t in ("Respiración al azar: 12–20 rpm.",
+              "Pulso al azar: 60–96 lpm.",
+              "Ruido y ganancias al azar en las 52 subportadoras.",
+              "Mismas funciones del visor, con la respiración suprimida."):
+        y -= vinyeta(c, t, M + 24, y, cw - 48, 13, white, gap=8)
+    x0 = M + cw + 32
+    w0 = W - M - x0
+    filas = (("Respiración: error medio", f"{dec(MC['resp_err_medio'], 2)} rpm"),
+             ("Respiración: error máximo", f"{dec(MC['resp_err_max'], 2)} rpm"),
+             ("Pulso dentro de ±3 lpm", f"{MC['pulso_ok3']:.0f} %"),
+             ("· lejos de un eco de la respiración", f"{MC['pulso_ok3_lejos']:.0f} %"),
+             ("· a menos de 0,06 Hz de un eco", f"{MC['pulso_ok3_cerca']:.0f} %"))
+    y = 420
+    for i, (k, v) in enumerate(filas):
+        if i % 2 == 0:
+            tarjeta(c, x0, y - 44, w0, 44, SOFT, r=6)
+        texto(c, k, x0 + 16, y - 12, w0 - 120, 14, INK)
+        c.setFillColor(NAVY)
+        c.setFont("DV-B", 16)
+        c.drawRightString(x0 + w0 - 16, y - 28, v)
+        y -= 44
+    texto(c, "Todos los fallos del pulso ocurren cuando cae junto a un eco: al suprimir "
+             "la respiración se borra también el pulso.", x0, y - 16, w0, 13.5, INK)
+    texto(c, "Límite optimista: en la simulación el latido es 10 veces menor que la "
+             "respiración (el modelo físico da 24) y la respiración no deja ecos.",
+          x0, y - 76, w0, 12, GRAY)
+
+
+@diapo
 def interpretacion(c, n, total):
     marco(c, n, total, "Análisis y discusión", "Qué significan los resultados")
     items = (("El procesado es correcto", GREEN,
-              "Respiración sin error y pulso con 0,6 lpm de error, menor que la "
-              "resolución de 2 rpm.",
+              f"{MC['n']} casos: respiración con error medio de "
+              f"{dec(MC['resp_err_medio'], 2)} rpm; pulso ±3 lpm en el "
+              f"{MC['pulso_ok3']:.0f} %.",
               "Solo prueba el procesado: la señal sintética no reproduce todo el "
               "entorno."),
              ("La detección no depende de la pantalla", GREEN,
@@ -840,11 +920,12 @@ def limitaciones(c, n, total):
 @diapo
 def conclusiones(c, n, total):
     marco(c, n, total, "Conclusiones y recomendaciones", "Respuesta a los objetivos")
-    filas = (("OE1", "TX y RX de CSI", "Funciona con las dos placas", "Cumplido", GREEN),
+    filas = (("OE1", "TX y RX de CSI", "TX 99,9 tramas/s; al PC llegan 76/s", "Cumplido", GREEN),
              ("OE2", "Textura 2D", "52 × 15 s, refresco de 2 Hz", "Cumplido", GREEN),
              ("OE3", "Estados", "0,6 s en simulación; también detecta "
               "en el hardware", "Cumplido", GREEN),
-             ("OE4", "Respiración y pulso", "15,0 rpm y 71,4 lpm en simulación; sin "
+             ("OE4", "Respiración y pulso", f"Monte Carlo: {dec(MC['resp_err_medio'], 2)} rpm de "
+              f"error; pulso {MC['pulso_ok3']:.0f} %; sin "
               "validar en persona", "Parcial", AMBER))
     wt = 540
     y = 418

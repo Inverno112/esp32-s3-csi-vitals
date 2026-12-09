@@ -96,7 +96,7 @@ def linea_tiempo():
 
     col = {"CALIBRANDO": "#ffffff", "VACÍO": LIGHT, "PERSONA QUIETA": GOLD,
            "MOVIMIENTO": NAVY}
-    fig = plt.figure(figsize=(17.4, 11.0))
+    fig = plt.figure(figsize=(17.4, 9.0))
     gs = fig.add_gridspec(3, 1, height_ratios=[1.1, 1.2, 0.3], hspace=0.13,
                           left=0.10, right=0.985, top=0.95, bottom=0.19)
     ax1 = fig.add_subplot(gs[0])

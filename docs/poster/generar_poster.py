@@ -264,7 +264,7 @@ y -= texto(c, "<b>Herramientas:</b> ESP-IDF (C) en VS Code · Python 3 con NumPy
 filas = (("Canal", "11 (2462 MHz), 20 MHz"),
          ("Modulación", "HT20 MCS0: BPSK + OFDM"),
          ("Tramas", "ESP-NOW, 100 por segundo"),
-         ("CSI", "L-LTF, 52 subportadoras, 8 bits I/Q"),
+         ("CSI", "L-LTF, 52 subportadoras k = ±1…±26"),
          ("Ventanas", "1 s (movimiento) · 30 s (vitales)"),
          ("Distancia TX–RX", "1 a 3 m, persona en medio"))
 rh = 46
@@ -281,7 +281,7 @@ for i, (k, v) in enumerate(filas):
 y -= 20
 for rot, pasos, eq in (("RÁPIDO · cada 0,1 s", "paso alto 2 Hz → índice M → z → estado",
                         r"z = \dfrac{M-\mu_0}{\sigma_0}"),
-                       ("LENTO · cada 1 s", "paso banda → PCA → FFT → pico × 60",
+                       ("LENTO · cada 1 s", "paso banda → PCA → FFT → pico × 60.<br/>Pulso: se suprime la respiración",
                         r"f^{*} = \arg\max_f\,|\mathrm{FFT}\{y\}|^2")):
     hc = 126
     tarjeta(c, x, y - hc, w, hc, SOFT)
@@ -303,8 +303,9 @@ y -= texto(c, "Figura 1. 80 s simulados con el modelo de señal y procesados con
               "0,6 s en 45 s y de 7 s entre 60 y 67 s.", x, y, w, PEQ, GRAY) + 22
 y -= figura(c, "espectros.png", x, y, w) + 8
 y -= texto(c, "Figura 2. Espectro (FFT con ventana de Hann) de 30 s de señal: el pico "
-              "más alto da el ritmo. Para el pulso se excluyen los ecos de la "
-              "respiración (zonas grises).", x, y, w, PEQ, GRAY) + 24
+              "más alto da el ritmo. La respiración deja picos en 2×, 3×, 4×… su ritmo; "
+              "para medir el pulso se suprimen (paso banda 0,8–2 Hz y borrado de "
+              "±0,06 Hz en cada múltiplo, zonas grises).", x, y, w, PEQ, GRAY) + 24
 
 M_ = MET["mc"]
 tw_ = 800
@@ -343,8 +344,21 @@ yb_ = min(y, y0 - need)
 tarjeta(c, ax_, yb_, aw, y0 - yb_, NAVY)
 texto(c, "ANÁLISIS", ax_ + 30, y0 - 26, aw, PEQ, GOLD, "DV-B")
 vinyetas(c, ANAL, ax_ + 30, y0 - 66, aw - 50, PEQ + 1, white, gap=14)
-y = yb_
-y -= 34
+y = yb_ - 22
+
+# subportadoras: qué aporta cada zona (captura real)
+SUB = json.load(open(os.path.join(AQUI, "..", "figuras", "subportadoras.json")))
+hs_ = 172
+tarjeta(c, x, y - hs_, w, hs_, SOFT)
+c.setFillColor(GOLD)
+c.rect(x, y - hs_, 10, hs_, stroke=0, fill=1)
+texto(c, "SUBPORTADORAS (captura real)", x + 34, y - 20, w, PEQ, GOLD, "DV-B")
+texto(c, f"Movimiento: promedio de las 52 por igual. Respiración y pulso: la PCA pesa más "
+         f"las que más varían. Las exteriores (|k| = 14…26) respondieron "
+         f"×{dec(SUB['resp_ext'])} a la respiración y ×{dec(SUB['mov_ext'])} al movimiento; "
+         f"las centrales (|k| ≤ 9), ×{dec(SUB['resp_cen'])} y ×{dec(SUB['mov_cen'])}.",
+      x + 34, y - 54, w - 60, PEQ + 1, INK, leading=31)
+y -= hs_ + 34
 
 y = seccion(c, 5, "Conclusiones", x, y, w)
 y = vinyetas(c, (
