@@ -6,7 +6,7 @@
 
 - `csi_tx/`: firmware emisor. Envía 100 paquetes/s con MAC fija `1a:00:00:00:00:01`.
 - `csi_rx/`: firmware receptor. Captura la CSI (64 subportadoras L-LTF) solo de esa MAC y la imprime como líneas `CSI_DATA,...`.
-- `tools/csi_viewer.py`: visor en tiempo real con la textura 2D, el estado de presencia, la respiración y el pulso.
+- `csi_rx/tools/csi_viewer.py`: visor en tiempo real (se ejecuta en el PC, no en la placa) con la textura 2D, el estado de presencia, la respiración y el pulso.
 
 ## 1. Compilar y flashear (ESP-IDF 5.x o 6.x + VS Code)
 
@@ -30,7 +30,7 @@ En el monitor del RX tienen que aparecer ~100 líneas/s `CSI_DATA,...`. Cierra e
 ## 2. Visor
 
 ```bash
-cd tools
+cd csi_rx/tools
 pip install -r requirements.txt
 python csi_viewer.py --port COM5                       # Windows
 python csi_viewer.py --port /dev/ttyUSB0               # Linux (/dev/cu.usbserial-* en macOS)
@@ -38,6 +38,8 @@ python csi_viewer.py --port COM5 --save sesion.csv     # además graba los datos
 python csi_viewer.py --replay sesion.csv               # reproduce una grabación
 python csi_viewer.py --simulate                        # prueba sin hardware
 ```
+
+**La detección no depende de la pantalla.** Corre en su propio hilo cada 0,1 s. Cada cambio de estado se imprime en la terminal con la hora, por ejemplo `[12:03:04] MOVIMIENTO z_mov= 30.3`. Con `--log eventos.csv` se guardan el índice y el estado cada 0,1 s. La franja de colores bajo la textura 2D muestra los estados de los últimos 60 s, así que aunque la página se refresque lento no se pierde ningún evento. Por defecto usa el navegador (WebAgg); con `--backend TkAgg` abre una ventana nativa, que suele ir más fluida.
 
 **Calibración:** al arrancar, el visor espera unos 12 s a tener datos y después aprende el "cuarto vacío" durante `--calib` segundos (10 por defecto). Durante ese tiempo no debe haber nadie entre las placas. Pulsa `c` para recalibrar.
 
